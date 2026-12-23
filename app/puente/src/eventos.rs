@@ -1,0 +1,653 @@
+//! Los eventos que el núcleo manda hacia la interfaz.
+//!
+//! Todos salen del hilo trabajador, así que quien los recibe tiene que
+//! reenviarlos a su hilo de interfaz antes de tocar nada de la ventana.
+//!
+//! Van en JSON por la misma razón que los comandos: se pueden leer en un
+//! registro, se pueden falsificar en una prueba, y el día que un plugin quiera
+//! escuchar no hay que inventar un segundo idioma.
+
+use crate::Aviso;
+use grimorio_core::idioma::t;
+use grimorio_core::Library;
+use serde::Serialize;
+
+#[derive(Serialize)]
+#[serde(tag = "tipo", rename_all = "snake_case")]
+pub enum Evento<'a> {
+    /// La biblioteca está abierta y el hilo en marcha.
+    Listo {
+        raiz: &'a str,
+        nombre: &'a str,
+        total: u64,
+    },
+    /// La biblioteca se ha renombrado.
+    Nombre { nombre: &'a str },
+    /// Hay una vista nueva publicada: la malla tiene que recogerla entera.
+    Vista { cmd: u64, n: usize },
+    /// El árbol de carpetas ha cambiado, con cuántos elementos hay en cada una.
+    Carpetas {
+        arbol: Vec<CarpetaJson<'a>>,
+        members: std::collections::HashMap<String, Vec<String>>,
+        conteos: std::collections::HashMap<String, u64>,
+        /// Cuántos hay en la papelera. Viaja con el árbol porque se pinta en el
+        /// mismo sitio y cambia por los mismos motivos.
+        papelera: u64,
+        /// Cuántos hay en la biblioteca sin contar la papelera.
+        ///
+        /// Viaja aquí y no solo en «listo» porque si no, el «Todo 100.000» de
+        /// la barra lateral se queda con el número del arranque: tiras tres
+        /// elementos y sigue diciendo cien mil.
+        total: u64,
+        /// Cuántos hay marcados como adultos. Viaja aquí por lo mismo: cambia
+        /// cuando cambia el resto y se mira desde la misma barra.
+        adultos: u64,
+        /// Cuánto hay de cada familia y cuánto pesa: el pie de la barra
+        /// lateral. Cambia con lo mismo que el total, así que viaja con él.
+        reparto: Vec<RepartoJson>,
+    },
+    /// Todas las etiquetas con su número, para el gestor. Va aparte de
+    /// `etiquetas`, que es la del autocompletado y se pide por prefijo.
+    TodasEtiquetas { lista: Vec<EtiquetaJson> },
+    /// Las carpetas del disco que se importan solas.
+    Vigiladas {
+        lista: &'a [grimorio_core::vigiladas::Vigilada],
+    },
+    /// Los grupos de etiquetas, con su color y sus etiquetas.
+    Grupos {
+        lista: &'a [grimorio_core::grupos::Grupo],
+    },
+    /// Las carpetas inteligentes, con cuántos da cada una ahora.
+    Busquedas { lista: Vec<BusquedaJson<'a>> },
+    /// Un solo elemento ha cambiado, con su estado nuevo dentro.
+    ///
+    /// Lleva los datos y no solo el id a propósito: la vista publicada es de
+    /// antes del cambio, así que avisar "el elemento X cambió" sin decir a qué
+    /// dejaba la estrella sin aparecer hasta la siguiente consulta. Y volver a
+    /// consultar entera la biblioteca por cada estrella son ochenta y cinco
+    /// milisegundos por pulsación.
+    Item {
+        cmd: u64,
+        id: &'a str,
+        nombre: &'a str,
+        estrellas: u8,
+        etiquetas: &'a [String],
+        nota: Option<&'a str>,
+        carpetas: &'a [String],
+        adulto: bool,
+        giro: u16,
+    },
+    /// Algo largo va por la mitad.
+    Progreso {
+        cmd: u64,
+        que: &'a str,
+        hechos: usize,
+        total: usize,
+    },
+    /// Etiquetas que probablemente les van a `ids`.
+    Sugerencias {
+        cmd: u64,
+        ids: &'a [String],
+        lista: &'a [grimorio_core::sugerencias::Sugerencia],
+    },
+    /// La ficha completa de un elemento.
+    ///
+    /// Va en un evento aparte y no dentro de la vista porque la vista lleva
+    /// solo lo que la malla necesita para pintar —cien mil de esos tienen que
+    /// caber en memoria— y el panel de detalle enseña una sola cosa cada vez.
+    Ficha {
+        cmd: u64,
+        id: &'a str,
+        nombre: &'a str,
+        ext: &'a str,
+        familia: &'a str,
+        peso: u64,
+        ancho: u32,
+        alto: u32,
+        duracion_s: Option<u64>,
+        paginas: Option<u32>,
+        triangulos: Option<u64>,
+        medidas_mm: Option<[f32; 3]>,
+        estrellas: u8,
+        etiquetas: &'a [String],
+        nota: Option<&'a str>,
+        carpetas: &'a [String],
+        importado: &'a str,
+        modificado: &'a str,
+        adulto: bool,
+        origen: &'a str,
+        ruta: String,
+        fuente: Option<&'a str>,
+        papelera: bool,
+        /// La paleta, de más a menos presente: `{color: "#rrggbb", peso}`.
+        paleta: Vec<MuestraJson>,
+        /// De dónde se importó, tal como estaba en el disco entonces.
+        procedencia: Option<&'a str>,
+        /// La pila a la que pertenece, de la más pesada a la más ligera, con
+        /// la principal marcada. Vacía si no es de ninguna: un elemento suelto
+        /// no tiene versiones que elegir.
+        versiones: Vec<VersionJson>,
+    },
+    /// Cómo acabó una importación que pidió saberlo (ver `Importar::etiqueta`).
+    Importado {
+        etiqueta: &'a str,
+        nuevos: Vec<ElementoJson>,
+        repetidos: Vec<ElementoJson>,
+        fallos: Vec<String>,
+    },
+    /// Lo que pesaría una versión, antes de crearla.
+    Estimacion {
+        cmd: u64,
+        id: &'a str,
+        peso: u64,
+        ancho: u32,
+        alto: u32,
+        original: u64,
+    },
+    /// Lo recién importado que se parece a algo que ya estaba: la interfaz
+    /// pregunta si apilarlo.
+    SugerenciaPila { pares: Vec<SugerenciaJson> },
+    /// Las etiquetas que hay, para el autocompletado.
+    Etiquetas { cmd: u64, lista: Vec<EtiquetaJson> },
+    /// Qué se puede deshacer y qué se puede rehacer, con su nombre.
+    ///
+    /// Va con el título dentro para que el menú pueda decir «Deshacer poner 4
+    /// estrellas» en vez de «Deshacer» a secas: saber qué va a pasar antes de
+    /// pulsar es la mitad de para qué sirve un deshacer.
+    Registro {
+        deshacer: Option<&'a str>,
+        rehacer: Option<&'a str>,
+    },
+    /// Un comando terminó bien.
+    /// `id` va aparte del mensaje: el mensaje se enseña en la barra de estado,
+    /// y antes llevaba ahí el id de la carpeta recién creada —un churro de
+    /// letras para quien lo leía—.
+    Hecho {
+        cmd: u64,
+        mensaje: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        id: Option<String>,
+    },
+    /// Un comando terminó mal. Nunca es fatal: la interfaz lo enseña y sigue.
+    Error { cmd: u64, mensaje: &'a str },
+}
+
+#[derive(Serialize)]
+pub struct EtiquetaJson {
+    pub nombre: String,
+    pub n: u64,
+}
+
+#[derive(Serialize)]
+pub struct MuestraJson {
+    pub color: String,
+    pub peso: f32,
+}
+
+#[derive(Serialize)]
+pub struct ElementoJson {
+    pub id: String,
+    pub nombre: String,
+}
+
+#[derive(Serialize)]
+pub struct SugerenciaJson {
+    pub nuevo: String,
+    pub nombre_nuevo: String,
+    pub peso_nuevo: u64,
+    pub existente: String,
+    pub nombre_existente: String,
+    pub peso_existente: u64,
+}
+
+#[derive(Serialize)]
+pub struct VersionJson {
+    pub id: String,
+    pub nombre: String,
+    pub ext: String,
+    pub peso: u64,
+    pub ancho: u32,
+    pub alto: u32,
+    /// La ruta del archivo, para enseñarlo, copiarlo o arrastrarlo tal cual.
+    pub ruta: String,
+    pub principal: bool,
+    /// Con qué se hizo, si la hizo Grimorio: «jpg · 1600 px · 82 %».
+    pub receta: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct RepartoJson {
+    pub familia: String,
+    pub n: u64,
+    pub bytes: u64,
+}
+
+#[derive(Serialize)]
+pub struct CarpetaJson<'a> {
+    pub indice: bool,
+    pub source: &'static str,
+    pub id: &'a str,
+    pub nombre: &'a str,
+    pub padre: Option<&'a str>,
+    pub color: Option<&'a str>,
+    pub pos: i64,
+}
+
+fn manda(aviso: &Aviso, e: &Evento<'_>) {
+    match serde_json::to_vec(e) {
+        Ok(bytes) => aviso.manda(&bytes),
+        // Serializar un evento no puede fallar con estos tipos, pero si algún
+        // día falla, callarse sería peor que un mensaje feo.
+        Err(err) => {
+            let apaño = format!(
+                r#"{{"tipo":"error","cmd":0,"mensaje":"evento no serializable: {}"}}"#,
+                err.to_string().replace('"', "'")
+            );
+            aviso.manda(apaño.as_bytes());
+        }
+    }
+}
+
+pub fn listo(aviso: &Aviso, lib: &Library) {
+    let total = lib.index().count().unwrap_or(0).saturating_sub(crate::network::hidden_cards(lib).unwrap_or_default().len() as u64);
+    manda(
+        aviso,
+        &Evento::Listo {
+            raiz: &lib.root().to_string_lossy(),
+            nombre: &lib.meta().name,
+            total,
+        },
+    );
+}
+
+pub fn nombre(aviso: &Aviso, lib: &Library) {
+    manda(aviso, &Evento::Nombre { nombre: &lib.meta().name });
+}
+
+pub fn vista(aviso: &Aviso, cmd: u64, n: &usize) {
+    manda(aviso, &Evento::Vista { cmd, n: *n });
+}
+
+pub fn todas_etiquetas(aviso: &Aviso, lib: &Library) {
+    let lista = lib
+        .index()
+        .tags_con_prefijo("", 100_000)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(nombre, n)| EtiquetaJson { nombre, n })
+        .collect();
+    manda(aviso, &Evento::TodasEtiquetas { lista });
+}
+
+pub fn vigiladas(aviso: &Aviso, lib: &Library) {
+    let lista = grimorio_core::vigiladas::cargar(lib.root()).unwrap_or_default();
+    manda(aviso, &Evento::Vigiladas { lista: &lista });
+}
+
+pub fn grupos(aviso: &Aviso, lib: &Library) {
+    let lista = grimorio_core::grupos::cargar(lib.root()).unwrap_or_default();
+    manda(aviso, &Evento::Grupos { lista: &lista });
+}
+
+#[derive(Serialize)]
+pub struct BusquedaJson<'a> {
+    id: &'a str,
+    nombre: &'a str,
+    consulta: &'a str,
+    cuenta: u64,
+}
+
+/// Las carpetas inteligentes y su número. Va con las carpetas —se manda cada
+/// vez que se mandan ellas— porque cambia por los mismos motivos: importar,
+/// tirar, mover.
+pub fn busquedas(aviso: &Aviso, lib: &Library) {
+    let todas = grimorio_core::busquedas::cargar(lib.root()).unwrap_or_default();
+    let base = grimorio_core::Query {
+        limit: 0,
+        ..Default::default()
+    };
+    let lista = todas
+        .iter()
+        .map(|b| {
+            let (q, _) = grimorio_core::filtro::parsear(&b.consulta, base.clone());
+            BusquedaJson {
+                id: &b.id,
+                nombre: &b.nombre,
+                consulta: &b.consulta,
+                cuenta: lib.index().contar(&q).unwrap_or(0),
+            }
+        })
+        .collect();
+    manda(aviso, &Evento::Busquedas { lista });
+}
+
+pub fn carpetas(aviso: &Aviso, lib: &Library) {
+    crate::douyin::publish(lib,aviso);
+    let conteos = lib.index().folder_counts().unwrap_or_default();
+    let hidden = crate::network::hidden_folders(lib).unwrap_or_default();
+    let owners = crate::network::owners(lib).unwrap_or_default();
+    // Compute folder membership off the UI thread, including visible descendants.
+    let mut members = std::collections::HashMap::<String, Vec<String>>::new();
+    if !owners.is_empty() {
+        if let Ok(mut stmt) = lib.index().conn.prepare(
+            "SELECT f.folder_id,i.id FROM item_folders f JOIN items i ON i.id=f.item_id
+             WHERE i.trashed=0 AND i.ext IN ('html','htm')") {
+            if let Ok(rows) = stmt.query_map([], |r| Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?))) {
+                for (folder,item) in rows.flatten() {
+                    if hidden.contains(&folder) || !owners.contains_key(&folder) { continue; }
+                    let mut key = Some(folder.as_str());
+                    for _ in 0..owners.len() {
+                        let Some(id) = key else { break };
+                        if !owners.contains_key(id) { break; }
+                        members.entry(id.to_owned()).or_default().push(item.clone());
+                        key = lib.folders().get(id).and_then(|f| f.parent.as_deref());
+                    }
+                }
+            }
+        }
+    }
+    let arbol: Vec<CarpetaJson> = lib
+        .folders()
+        .folders
+        .iter()
+        .filter(|f| !hidden.contains(&f.id))
+        .map(|f| CarpetaJson {
+            indice: f.index_only,
+            source: if f.index_only { "index" } else { owners.get(&f.id).map_or("local", |p| p.key) },
+            id: &f.id,
+            nombre: &f.name,
+            padre: f.parent.as_deref(),
+            color: f.color.as_deref(),
+            pos: f.pos,
+        })
+        .collect();
+    let papelera = lib.index().contar_papelera().unwrap_or(0);
+    let total = lib.index().count().unwrap_or(0).saturating_sub(crate::network::hidden_cards(lib).unwrap_or_default().len() as u64);
+    let adultos = lib.index().contar_adultos().unwrap_or(0);
+    let reparto = lib
+        .index()
+        .reparto()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(familia, n, bytes)| RepartoJson { familia, n, bytes })
+        .collect();
+    manda(
+        aviso,
+        &Evento::Carpetas {
+            arbol,
+            members,
+            conteos,
+            papelera,
+            total,
+            adultos,
+            reparto,
+        },
+    );
+    busquedas(aviso, lib);
+}
+
+pub fn item(aviso: &Aviso, cmd: u64, it: &grimorio_core::Item) {
+    manda(
+        aviso,
+        &Evento::Item {
+            cmd,
+            id: &it.id,
+            nombre: &it.name,
+            estrellas: it.stars,
+            etiquetas: &it.tags,
+            nota: it.note.as_deref(),
+            carpetas: &it.folders,
+            adulto: it.adult,
+            giro: it.rotation,
+        },
+    );
+}
+
+/// La pila entera de `it`, para la ficha. Una consulta por el índice parcial
+/// de las versiones y una lectura de `item.json` por versión: las pilas son de
+/// unas pocas, y la receta y la ruta solo están ahí.
+fn versiones(lib: &Library, it: &grimorio_core::Item) -> Vec<VersionJson> {
+    let Ok(principal) = lib.principal_de(&it.id) else {
+        return Vec::new();
+    };
+    let q = grimorio_core::Query {
+        pila: Some(principal.clone()),
+        papelera: false,
+        sort: grimorio_core::SortBy::SizeDesc,
+        limit: 0,
+        ..Default::default()
+    };
+    let hits = lib.index().search(&q).unwrap_or_default();
+    if hits.len() < 2 {
+        return Vec::new();
+    }
+    hits.into_iter()
+        .filter_map(|h| lib.load_item(&h.id).ok())
+        .map(|v| VersionJson {
+            ruta: lib.original_path(&v).to_string_lossy().into_owned(),
+            principal: v.id == principal,
+            receta: v.receta.as_ref().map(|r| {
+                if r.recorte.is_some() {
+                    return t("sin fondo", "no background").to_string();
+                }
+                let mut s = r.formato.clone();
+                if r.lado > 0 {
+                    s.push_str(&format!(" · {} px", r.lado));
+                }
+                if grimorio_core::pilas::con_perdida(r) {
+                    s.push_str(&format!(" · {} %", r.calidad));
+                }
+                s
+            }),
+            id: v.id,
+            nombre: v.name,
+            ext: v.ext,
+            peso: v.size,
+            ancho: v.width,
+            alto: v.height,
+        })
+        .collect()
+}
+
+pub fn importado(aviso: &Aviso, lib: &Library, etiqueta: &str, r: &grimorio_core::import::ImportReport) {
+    let elemento = |id: &String| ElementoJson {
+        id: id.clone(),
+        nombre: lib.load_item(id).map(|i| i.name).unwrap_or_default(),
+    };
+    manda(
+        aviso,
+        &Evento::Importado {
+            etiqueta,
+            nuevos: r.ids.iter().map(elemento).collect(),
+            repetidos: r.repetidos.iter().map(|(_, id)| elemento(id)).collect(),
+            fallos: r
+                .failed
+                .iter()
+                .map(|(_, e)| e.clone())
+                .chain((r.unsupported > 0).then(|| {
+                    t(
+                        "no es un tipo de archivo que Grimorio sepa abrir",
+                        "Grimorio can't open this file type",
+                    )
+                    .to_string()
+                }))
+                .collect(),
+        },
+    );
+}
+
+pub fn importado_mal(aviso: &Aviso, etiqueta: &str, error: &str) {
+    manda(
+        aviso,
+        &Evento::Importado {
+            etiqueta,
+            nuevos: Vec::new(),
+            repetidos: Vec::new(),
+            fallos: vec![error.to_string()],
+        },
+    );
+}
+
+pub fn estimacion(aviso: &Aviso, cmd: u64, id: &str, e: &grimorio_core::pilas::Estimacion) {
+    manda(
+        aviso,
+        &Evento::Estimacion {
+            cmd,
+            id,
+            peso: e.peso,
+            ancho: e.ancho,
+            alto: e.alto,
+            original: e.original,
+        },
+    );
+}
+
+/// Como mucho estas: después de importar mil fotos de un disco que ya estaba,
+/// una lista de mil preguntas no la contesta nadie.
+const TOPE_SUGERENCIAS: usize = 50;
+
+pub fn sugerencia_pila(aviso: &Aviso, lib: &Library, pares: &[grimorio_core::index::Parecido]) {
+    let pares: Vec<SugerenciaJson> = pares
+        .iter()
+        .take(TOPE_SUGERENCIAS)
+        .filter_map(|p| {
+            let n = lib.load_item(&p.nuevo).ok()?;
+            let e = lib.load_item(&p.existente).ok()?;
+            Some(SugerenciaJson {
+                nuevo: n.id,
+                nombre_nuevo: n.name,
+                peso_nuevo: n.size,
+                existente: e.id,
+                nombre_existente: e.name,
+                peso_existente: e.size,
+            })
+        })
+        .collect();
+    if !pares.is_empty() {
+        manda(aviso, &Evento::SugerenciaPila { pares });
+    }
+}
+
+pub fn sugerencias(
+    aviso: &Aviso,
+    cmd: u64,
+    ids: &[String],
+    lista: &[grimorio_core::sugerencias::Sugerencia],
+) {
+    manda(aviso, &Evento::Sugerencias { cmd, ids, lista });
+}
+
+pub fn ficha(aviso: &Aviso, cmd: u64, lib: &Library, it: &grimorio_core::Item) {
+    manda(
+        aviso,
+        &Evento::Ficha {
+            cmd,
+            id: &it.id,
+            nombre: &it.name,
+            ext: &it.ext,
+            familia: it.kind.as_str(),
+            peso: it.size,
+            ancho: it.width,
+            alto: it.height,
+            duracion_s: it.duration_ms.map(|ms| ms / 1000),
+            paginas: it.pages,
+            triangulos: it.triangles,
+            medidas_mm: it.size_mm,
+            estrellas: it.stars,
+            etiquetas: &it.tags,
+            nota: it.note.as_deref(),
+            carpetas: &it.folders,
+            importado: &it.imported_at,
+            modificado: &it.modified_at,
+            adulto: it.adult,
+            origen: it.origin.mode.as_str(),
+            ruta: lib.original_path(it).to_string_lossy().into_owned(),
+            fuente: it.source.as_deref(),
+            papelera: it.trashed,
+            paleta: it
+                .palette
+                .iter()
+                .map(|p| MuestraJson {
+                    color: format!("#{:02x}{:02x}{:02x}", p.rgb[0], p.rgb[1], p.rgb[2]),
+                    peso: p.w,
+                })
+                .collect(),
+            procedencia: it.origin.path.as_deref(),
+            versiones: versiones(lib, it),
+        },
+    );
+}
+
+pub fn etiquetas(aviso: &Aviso, cmd: u64, lista: Vec<(String, u64)>) {
+    manda(
+        aviso,
+        &Evento::Etiquetas {
+            cmd,
+            lista: lista
+                .into_iter()
+                .map(|(nombre, n)| EtiquetaJson { nombre, n })
+                .collect(),
+        },
+    );
+}
+
+/// Se manda **después de cada cambio**, no solo cuando se deshace algo: el
+/// menú tiene que enterarse de que ahora hay algo que deshacer sin preguntar.
+pub fn registro(aviso: &Aviso, lib: &Library) {
+    manda(
+        aviso,
+        &Evento::Registro {
+            deshacer: lib.que_se_deshace(),
+            rehacer: lib.que_se_rehace(),
+        },
+    );
+}
+
+pub fn progreso(aviso: &Aviso, cmd: u64, que: &str, hechos: usize, total: usize) {
+    manda(
+        aviso,
+        &Evento::Progreso {
+            cmd,
+            que,
+            hechos,
+            total,
+        },
+    );
+}
+
+pub fn hecho(aviso: &Aviso, cmd: u64, mensaje: String) {
+    manda(aviso, &Evento::Hecho { cmd, mensaje, id: None });
+}
+
+/// Hecho, y con el id de lo que se acaba de crear.
+pub fn hecho_con_id(aviso: &Aviso, cmd: u64, mensaje: String, id: String) {
+    manda(aviso, &Evento::Hecho { cmd, mensaje, id: Some(id) });
+}
+
+pub fn error(aviso: &Aviso, cmd: u64, mensaje: &str) {
+    manda(aviso, &Evento::Error { cmd, mensaje });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn el_json_de_un_evento_lleva_su_tipo_delante() {
+        let e = Evento::Vista { cmd: 7, n: 100 };
+        let s = serde_json::to_string(&e).unwrap();
+        assert_eq!(s, r#"{"tipo":"vista","cmd":7,"n":100}"#);
+    }
+
+    #[test]
+    fn un_error_con_comillas_no_rompe_el_json() {
+        let e = Evento::Error {
+            cmd: 1,
+            mensaje: r#"no encuentro «foto "buena".jpg»"#,
+        };
+        let s = serde_json::to_string(&e).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&s).expect("tiene que seguir siendo JSON");
+        assert_eq!(v["tipo"], "error");
+        assert!(v["mensaje"].as_str().unwrap().contains("buena"));
+    }
+}

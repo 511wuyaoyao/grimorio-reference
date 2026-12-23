@@ -1,0 +1,120 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "description": "__MSG_extDescription__",
+  "default_locale": "en",
+  "version": "0.1.27",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvIpFJ2WN4AKZl4jANUFWcr1/nLpoULf6cqnlU/nT/pBfsrUJG7A//lBUBum7MY87mIx8QkQv1OxZ+UWPf30dElmWFiv6TD3eu+CO/BCXrvYUtpF6FvTIlPk+xtjZXuGnRPHa3zuBpC0YY7LrB6OhwcmytktHbdV64kFXHdGTF75tUw+qBxhD/u/HznaC+zYzPSNDZchF6PVQZRix/mZ3yXguzuAfgBMqVUpxFg3xhzfHUjoC3iIoyMzABef3k5YS3hUwFbUUn6pxqP42Czh0rzAjVze53TRdWcC67idLB9QqckJv7z0iUTpr+wU5b8WI9+0AN58CanS32ZvHH/A8CwIDAQAB",
+  "icons": {
+    "16": "iconos/16.png",
+    "32": "iconos/32.png",
+    "48": "iconos/48.png",
+    "128": "iconos/128.png"
+  },
+  "permissions": [
+    "contextMenus",
+    "nativeMessaging",
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "fondo.js"
+  },
+  "action": {
+    "default_title": "Grimorio",
+    "default_popup": "ventana.html",
+    "default_icon": {
+      "16": "iconos/16.png",
+      "32": "iconos/32.png"
+    }
+  },
+  "commands": {
+    "_execute_action": { "suggested_key": { "default": "Alt+Shift+G" } },
+    "elegir": { "suggested_key": { "default": "Alt+Shift+I" }, "description": "__MSG_accionElegir__" },
+    "pagina": { "suggested_key": { "default": "Alt+Shift+S" }, "description": "__MSG_accionPagina__" },
+    "captura": { "description": "__MSG_accionCaptura__" }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.instagram.com/*"
+      ],
+      "js": [
+        "aviso.js",
+        "elegir.js",
+        "instagram.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.tiktok.com/*"
+      ],
+      "js": [
+        "aviso.js",
+        "elegir.js",
+        "boton.js",
+        "tiktok-datos.js",
+        "tiktok.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://boards.4chan.org/*",
+        "https://boards.4channel.org/*"
+      ],
+      "js": [
+        "aviso.js",
+        "boton.js",
+        "4chan-datos.js",
+        "4chan.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://twitter.com/*",
+        "https://mobile.x.com/*"
+      ],
+      "js": [
+        "aviso.js",
+        "elegir.js",
+        "boton.js",
+        "x-datos.js",
+        "x.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.pinterest.com/*",
+        "https://*.pinterest.es/*",
+        "https://*.pinterest.co.uk/*",
+        "https://*.pinterest.de/*",
+        "https://*.pinterest.fr/*",
+        "https://*.pinterest.it/*",
+        "https://*.pinterest.com.mx/*",
+        "https://*.pinterest.ca/*",
+        "https://*.pinterest.cl/*",
+        "https://*.pinterest.pt/*",
+        "https://*.pinterest.at/*",
+        "https://*.pinterest.ch/*",
+        "https://*.pinterest.ie/*",
+        "https://*.pinterest.nz/*",
+        "https://*.pinterest.com.au/*"
+      ],
+      "js": [
+        "aviso.js",
+        "boton.js",
+        "pinterest-datos.js",
+        "pinterest.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

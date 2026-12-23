@@ -1,0 +1,448 @@
+{
+  "idioma": {
+    "message": "zh_CN",
+    "description": "Código del idioma de estos textos"
+  },
+  "extName": {
+    "message": "Grimorio",
+    "description": "Nombre de la extensión"
+  },
+  "extDescription": {
+    "message": "将图片、视频和完整网页保存到本机的 Grimorio 素材库。",
+    "description": "Descripción de la extensión"
+  },
+  "menuGuardar": {
+    "message": "保存到 Grimorio",
+    "description": "Entrada del clic derecho"
+  },
+  "errorSinConectar": {
+    "message": "浏览器尚未连接 Grimorio：请在 Grimorio 的“设置 → 浏览器”中点击“连接”",
+    "description": "Error sin el programa nativo"
+  },
+  "errorSinDireccion": {
+    "message": "这张图片没有可下载的地址"
+  },
+  "errorSinRespuesta": {
+    "message": "Grimorio 未响应"
+  },
+  "avisoGuardando": {
+    "message": "正在保存到 Grimorio…"
+  },
+  "avisoGuardandoVarias": {
+    "message": "正在将 $n1$ 项保存到 Grimorio…",
+    "description": "$1: cuántas",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "avisoBuscando": {
+    "message": "正在查找原文件…"
+  },
+  "avisoVer": {
+    "message": "在 Grimorio 中查看",
+    "description": "Botón del aviso"
+  },
+  "avisoCerrar": {
+    "message": "关闭",
+    "description": "Título del botón de cerrar el aviso"
+  },
+  "avisoNoGuardado": {
+    "message": "未保存"
+  },
+  "avisoSigueBajando": {
+    "message": "Grimorio 仍在下载"
+  },
+  "avisoEsGrande": {
+    "message": "文件较大，请稍候。"
+  },
+  "avisoYaLaTenias": {
+    "message": "Grimorio 中已存在"
+  },
+  "avisoGuardada": {
+    "message": "已保存到 Grimorio"
+  },
+  "avisoDeTantos": {
+    "message": "Grimorio 中已保存 $n1$/$n2$ 项",
+    "description": "$1 de $2 guardadas",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      },
+      "n2": {
+        "content": "$2"
+      }
+    }
+  },
+  "cuentaNueva": {
+    "message": "新增 $n1$ 项",
+    "description": "Una",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "cuentaNuevas": {
+    "message": "新增 $n1$ 项",
+    "description": "Varias",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "cuentaYaLaTenias": {
+    "message": "已有 $n1$ 项",
+    "description": "Una",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "cuentaYaLasTenias": {
+    "message": "已有 $n1$ 项",
+    "description": "Varias",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "cuentaEnCamino": {
+    "message": "下载中 $n1$ 项",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "cuentaConError": {
+    "message": "失败 $n1$ 项",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "avisoNadaQueGuardar": {
+    "message": "没有找到可保存的内容"
+  },
+  "avisoNadaBajoRatonFoto": {
+    "message": "鼠标下方没有图片或视频",
+    "description": "Instagram"
+  },
+  "avisoNadaBajoRatonVideo": {
+    "message": "鼠标下方没有视频或图片",
+    "description": "TikTok y 4chan"
+  },
+  "botonGuardar": {
+    "message": "保存到 Grimorio",
+    "description": "Botón encima de la foto"
+  },
+  "botonTodas": {
+    "message": "全部",
+    "description": "Botón de guardar todo el carrusel"
+  },
+  "nombreConIndice": {
+    "message": "$n1$（第 $n2$/$n3$ 项）",
+    "description": "Nombre de una del carrusel",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      },
+      "n2": {
+        "content": "$2"
+      },
+      "n3": {
+        "content": "$3"
+      }
+    }
+  },
+  "comoOriginal": {
+    "message": "原文件"
+  },
+  "comoOriginales": {
+    "message": "原文件"
+  },
+  "comoTamanoOriginal": {
+    "message": "$n1$×$n2$ · 原尺寸",
+    "description": "Ancho y alto",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      },
+      "n2": {
+        "content": "$2"
+      }
+    }
+  },
+  "comoYaBajado": {
+    "message": "已下载（$n1$）",
+    "description": "$1: el motivo",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "comoLoQueSeVe": {
+    "message": "当前画面（$n1$）",
+    "description": "$1: el motivo",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "comoMiniaturaCatalogo": {
+    "message": "目录缩略图",
+    "description": "4chan"
+  },
+  "motivoQuePost": {
+    "message": "无法确定这是哪条帖子",
+    "description": "Instagram"
+  },
+  "motivoDeQuePost": {
+    "message": "无法确定它属于哪条帖子",
+    "description": "TikTok y 4chan"
+  },
+  "motivoApiContesto": {
+    "message": "接口返回 $n1$",
+    "description": "$1: código HTTP",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "motivoApiSinFotos": {
+    "message": "接口没有返回图片"
+  },
+  "motivoApiNoContesto": {
+    "message": "接口未响应（$n1$）",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "motivoCualDelCarrusel": {
+    "message": "无法确定它是轮播中的哪一项"
+  },
+  "motivoTikTokContesto": {
+    "message": "TikTok 返回 $n1$",
+    "description": "$1: código HTTP",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "motivoTikTokNoContesto": {
+    "message": "TikTok 未响应（$n1$）",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "motivoSinDatosDelPost": {
+    "message": "帖子页面没有包含所需数据"
+  },
+  "motivoSinArchivo": {
+    "message": "TikTok 未提供文件"
+  },
+  "ventanaMirando": {
+    "message": "正在检查…"
+  },
+  "ventanaGuardarEn": {
+    "message": "保存到",
+    "description": "Elegir carpeta"
+  },
+  "ventanaUltimas": {
+    "message": "最近保存"
+  },
+  "ventanaPista": {
+    "message": "也可以右键点击图片、视频或链接，选择“保存到 Grimorio”。"
+  },
+  "ventanaSinConectar": {
+    "message": "还差一步即可连接 Grimorio"
+  },
+  "ventanaCerrada": {
+    "message": "Grimorio 尚未打开。保存内容时会自动启动。"
+  },
+  "ventanaSinRespuesta": {
+    "message": "Grimorio 未响应"
+  },
+  "ventanaConectado": {
+    "message": "已连接到“$n1$”。",
+    "description": "$1: la biblioteca",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "ventanaSinCarpeta": {
+    "message": "不指定文件夹（全部）"
+  },
+  "haceAhora": {
+    "message": "刚刚"
+  },
+  "haceMinutos": {
+    "message": "$n1$ 分钟前",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "haceHoras": {
+    "message": "$n1$ 小时前",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "haceDias": {
+    "message": "$n1$ 天前",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "ultimaGuardada": {
+    "message": "已保存"
+  },
+  "ultimaRepetida": {
+    "message": "已存在"
+  },
+  "ultimaError": {
+    "message": "未保存"
+  },
+  "ultimaEnCamino": {
+    "message": "下载中"
+  },
+  "errorPagina": {
+    "message": "无法读取网页"
+  },
+  "errorPaginaGrande": {
+    "message": "网页太大，无法完整保存（超过 40 MB）"
+  },
+  "motivoXSinDatos": {
+    "message": "X 未提供帖子数据"
+  },
+  "motivoXNoEsDeX": {
+    "message": "这不是 X 图片"
+  },
+  "motivoDeQueTuit": {
+    "message": "无法确定图片来自哪条帖子"
+  },
+  "motivoXSinVideo": {
+    "message": "X 未提供视频"
+  },
+  "motivoXSinSesion": {
+    "message": "未登录时 X 不会显示这条帖子"
+  },
+  "motivoXContesto": {
+    "message": "X 返回 $n1$",
+    "description": "$1: código HTTP",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "motivoXNoContesto": {
+    "message": "X 未响应（$n1$）",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "accionElegir": {
+    "message": "选择图片"
+  },
+  "accionPagina": {
+    "message": "保存完整网页"
+  },
+  "accionCaptura": {
+    "message": "保存截图"
+  },
+  "galeriaTitulo": {
+    "message": "此网页有 $n1$ 张图片",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "galeriaImagen": {
+    "message": "图片"
+  },
+  "galeriaTodas": {
+    "message": "全选"
+  },
+  "galeriaQuitar": {
+    "message": "清除选择"
+  },
+  "galeriaCerrar": {
+    "message": "关闭"
+  },
+  "galeriaNinguna": {
+    "message": "请选择要保存的图片"
+  },
+  "galeriaGuardar": {
+    "message": "将 $n1$ 张图片保存到 Grimorio",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      }
+    }
+  },
+  "galeriaVaPor": {
+    "message": "正在保存第 $n1$/$n2$ 张…",
+    "placeholders": {
+      "n1": {
+        "content": "$1"
+      },
+      "n2": {
+        "content": "$2"
+      }
+    }
+  },
+  "galeriaVacia": {
+    "message": "此网页没有找到大图"
+  },
+  "galeriaVaciaPista": {
+    "message": "如果网页会在滚动时加载图片，请向下滚动后重试。"
+  },
+  "ventanaBoton": {
+    "message": "在 Instagram、TikTok、X、4chan 和 Pinterest 的图片与视频上显示保存按钮"
+  },
+  "ventanaPasoAbrir": {
+    "message": "在这台电脑上打开 Grimorio。"
+  },
+  "ventanaPasoConectar": {
+    "message": "前往“设置 → 浏览器”并点击“连接”。"
+  },
+  "ventanaPasoVolver": {
+    "message": "返回这里重试。"
+  },
+  "ventanaReintentar": {
+    "message": "重试"
+  },
+  "ventanaDescargar": {
+    "message": "还没有 Grimorio？可免费下载"
+  },
+  "comoCartel": {
+    "message": "视频封面图",
+    "description": "Pinterest: sin el vídeo, se guarda su imagen fija"
+  }
+}

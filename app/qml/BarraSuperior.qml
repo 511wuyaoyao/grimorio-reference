@@ -1,0 +1,681 @@
+// La barra de arriba del centro: qué se está mirando y cómo.
+//
+// A la izquierda, el nombre de lo que se mira —«Todo», una carpeta, una
+// dinámica— y cuántos elementos tiene. A la derecha, en este orden, lo que
+// cambia lo que se ve: el buscador, la vista (justificado, cuadrícula, lista),
+// el orden y los filtros; y, apartado por una raya, lo que no cambia la vista
+// sino lo que entra o cómo se enseña: importar, el modo seguro, el vídeo al
+// pasar y el panel de detalle.
+//
+// La biblioteca ya no está aquí: es de dónde se mira, y eso es la barra
+// lateral.
+//
+// Los filtros van plegados en una segunda fila. Antes estaban siempre a la
+// vista, y el razonamiento era bueno —lo que no se ve no se usa—, así que el
+// botón que los abre dice cuántos hay puestos: plegados no esconden nada que
+// esté actuando. Cada chip escribe en la misma línea del buscador.
+import QtQuick
+import "textos.js" as Textos
+import "consulta.js" as Consulta
+
+Rectangle {
+    id: barra
+    readonly property real altoArriba: ventana.altoBarra
+    readonly property real altoFiltros: Math.round(tema.fuente * 2.9)
+    height: altoArriba + (ventana.verFiltros ? altoFiltros : 0)
+    Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+    // Encima del lienzo, que ya es del color del fondo y redondea las esquinas.
+    color: "transparent"
+    clip: true
+
+    /// El buscador, para colgar de él el ayudante.
+    readonly property Item cajaBusqueda: caja
+    readonly property TextInput campoBusqueda: campo
+    /// Para que el tutorial pueda señalarlos.
+    readonly property Item botonTraer: botonImportar
+    readonly property Item filaVistas: vistas
+
+    /// Cuántos filtros de la fila hay puestos, para decirlo en su botón.
+    readonly property int filtrosPuestos: {
+        const t = ventana.textoBusqueda
+        let n = 0
+        const campos = ["tipo", "color", "fecha", "estrellas", "orientacion", "repetidos"]
+        for (let i = 0; i < campos.length; i++)
+            if (Consulta.leer(t, campos[i]).length > 0) n += 1
+        if (Consulta.cuantasEtiquetas(t) > 0) n += 1
+        return n
+    }
+
+    function enfocarBusqueda() {
+        campo.forceActiveFocus()
+        campo.selectAll()
+    }
+
+    Rectangle {
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        anchors.topMargin: barra.altoArriba - 1
+        height: 1
+        color: tema.borde
+        visible: !tema.liquido
+    }
+
+    // ------------------------------------------------------ qué se mira
+    Text {
+        id: breadcrumb
+        visible: titulo.visible && ventana.folderPath.length > 0
+        x: titulo.x + (sacarLateral.visible ? sacarLateral.width + titulo.spacing : 0)
+        width: Math.max(0,titulo.cabe - (x-titulo.x))
+        y: tema.fuente * 0.17
+        text: ventana.folderPath
+        textFormat: Text.PlainText
+        font.pixelSize: tema.fuente * 0.8
+        color: tema.textoTenue
+        elide: Text.ElideLeft
+        MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.NoButton
+            onContainsMouseChanged: containsMouse ? ventana.pistas.mostrar(breadcrumb,breadcrumb.text) : ventana.pistas.ocultar(breadcrumb)
+        }
+    }
+    Row {
+        id: titulo
+        x: tema.margen
+        visible: !derecha.cajaAbierta
+        height: barra.altoArriba
+        spacing: tema.hueco * 0.8
+        // Lo que sobre después de lo de la derecha; el nombre se acorta antes
+        // de empujar al buscador.
+        readonly property real cabe: Math.max(tema.fuente * 4, derecha.x - x - tema.hueco * 2)
+        // Nunca se mete debajo del buscador: lo que no cabe se corta aquí. En
+        // ventanas estrechas la cuenta de elementos asomaba por debajo de la
+        // caja de buscar.
+        width: cabe
+        clip: true
+
+        // Con la barra lateral plegada, su botón para sacarla, donde estaba.
+        BotonIcono {
+            id: sacarLateral
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !ajustes.verLateral
+            icono: "lateral"
+            pista: qsTr("abrir la barra lateral (Ctrl+B)")
+            onPulsado: ajustes.verLateral = true
+        }
+        Text {
+            id: rotulo
+            textFormat: Text.PlainText
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: breadcrumb.visible ? tema.fuente * 0.52 : 0
+            width: Math.min(implicitWidth, titulo.cabe - (cuenta.visible ? cuenta.implicitWidth + titulo.spacing : 0)
+                            - (guardarFiltro.visible ? guardarFiltro.width + titulo.spacing : 0)
+                            - (sacarLateral.visible ? sacarLateral.width + titulo.spacing : 0))
+            elide: Text.ElideRight
+            text: ventana.tituloVista
+            color: tema.texto
+            font.pixelSize: tema.fuente * 1.15
+            font.weight: Font.DemiBold
+        }
+        Text {
+            id: cuenta
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.verticalCenterOffset: tema.fuente * (breadcrumb.visible ? 0.57 : 0.05)
+            text: ventana.switchingFolder ? "加载中…" : Textos.elementos(modelo.total)
+            // Primero se va la cuenta y luego se acorta el nombre.
+            visible: titulo.cabe >= Math.min(rotulo.implicitWidth, tema.fuente * 6) + implicitWidth + titulo.spacing
+                                    + (sacarLateral.visible ? sacarLateral.width + titulo.spacing : 0)
+            color: tema.textoTenue
+            font.pixelSize: tema.fuente * 0.92
+        }
+        // Guardar lo que se ve, al lado de su nombre: es donde se mira cuando
+        // se acaba de filtrar. El «+» de la barra lateral hace lo mismo, pero
+        // nadie lo relacionaba con el filtro que tenía puesto.
+        Boton {
+            id: guardarFiltro
+            anchors.verticalCenter: parent.verticalCenter
+            visible: ventana.hayFiltroGuardable
+            altura: Math.round(tema.fuente * 1.9)
+            icono: "dinamica"
+            // Con poco sitio, solo el icono y la frase en su pista: el nombre
+            // de lo que se mira no se puede quedar en nada por un botón.
+            readonly property bool holgado: titulo.cabe > rotulo.implicitWidth + cuenta.implicitWidth
+                                                        + tema.fuente * 14
+            texto: holgado ? qsTr("guardar como carpeta") : ""
+            onEncimaChanged: encima && !holgado
+                             ? ventana.pistas.mostrar(guardarFiltro, qsTr("guardar como carpeta dinámica"))
+                             : ventana.pistas.ocultar(guardarFiltro)
+            onPulsado: ventana.guardarComoDinamica()
+        }
+    }
+
+    // ------------------------------------------------------ cómo se mira
+    Row {
+        id: derecha
+        anchors.right: parent.right
+        anchors.rightMargin: tema.hueco
+        height: barra.altoArriba
+        spacing: tema.hueco * 0.6
+
+        // En ventanas estrechas no cabe todo. Lo que se recoge, por orden:
+        // el buscador se estrecha, luego se van las tres vistas (siguen en
+        // Ctrl+L) y al final el buscador queda en una lupa que lo abre en el
+        // sitio del título. Antes los botones se metían por debajo del título.
+        readonly property real minimoTitulo: tema.fuente * 3.5
+        readonly property real minimoCaja: tema.fuente * 6.5
+        /// Muy estrecha: «orden» y «filtros» se quedan en su icono.
+        readonly property bool compacta: barra.width < tema.fuente * 40
+        readonly property real fijos: {
+            let s = 0
+            for (let i = 0; i < children.length; i++) {
+                const h = children[i]
+                if (h !== caja && h !== vistas && h !== lupaSola && h.visible) s += h.width + spacing
+            }
+            return s
+        }
+        readonly property real libre: barra.width - tema.margen - tema.hueco - minimoTitulo - fijos
+        readonly property bool conVistas: libre - (vistas.width + spacing) >= minimoCaja + spacing
+        readonly property bool conCaja: libre - (conVistas ? vistas.width + spacing : 0) >= minimoCaja + spacing
+        /// Sin sitio, escribiendo: la caja sale igual, en el sitio del título.
+        readonly property bool cajaAbierta: !conCaja && (campo.activeFocus || campo.text.length > 0)
+
+        BotonIcono {
+            id: lupaSola
+            anchors.verticalCenter: parent.verticalCenter
+            visible: !derecha.conCaja && !derecha.cajaAbierta
+            icono: "buscar"
+            pista: qsTr("buscar (Ctrl+F)")
+            onPulsado: campo.forceActiveFocus()
+        }
+
+        // El buscador. Más estrecho que cuando iba centrado en la ventana: el
+        // ayudante de debajo sí es ancho, que es donde hace falta leer.
+        Rectangle {
+            id: caja
+            anchors.verticalCenter: parent.verticalCenter
+            // Lo que dejen libre los demás botones y un mínimo para el nombre
+            // de lo que se mira; en ventanas estrechas el buscador cede antes
+            // que el título.
+            visible: derecha.conCaja || derecha.cajaAbierta
+            width: derecha.cajaAbierta
+                   ? Math.max(derecha.minimoCaja, derecha.libre + derecha.minimoTitulo - tema.hueco)
+                   : Math.max(derecha.minimoCaja,
+                              Math.min(tema.fuente * 22, barra.width * 0.3,
+                                       derecha.libre - (derecha.conVistas ? vistas.width + derecha.spacing : 0)
+                                       - derecha.spacing))
+            height: Math.round(tema.fuente * 2.3)
+            radius: tema.radio
+            color: tema.panel
+            border.color: campo.activeFocus ? tema.seleccion : (sobreCaja.containsMouse ? tema.textoTenue : tema.borde)
+            border.width: 1
+            Behavior on border.color { ColorAnimation { duration: 90 } }
+
+            // El anillo de foco: un halo del color de selección que se abre
+            // alrededor al entrar a escribir y se recoge al salir.
+            Rectangle {
+                readonly property real halo: Math.max(2, Math.round(tema.fuente * 0.25))
+                anchors.fill: parent
+                anchors.margins: campo.activeFocus ? -halo : 0
+                radius: parent.radius + (campo.activeFocus ? halo : 0)
+                color: "transparent"
+                border.color: tema.seleccion
+                border.width: halo
+                opacity: campo.activeFocus ? 0.35 : 0
+                Behavior on anchors.margins { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: 180 } }
+            }
+
+            MouseArea {
+                id: sobreCaja
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.IBeamCursor
+                onClicked: campo.forceActiveFocus()
+            }
+
+            Icono {
+                id: lupa
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                anchors.leftMargin: tema.hueco * 0.7
+                nombre: "buscar"
+                color: campo.activeFocus ? tema.seleccion : tema.textoTenue
+                width: Math.round(tema.fuente * 1.15)
+                height: width
+            }
+
+            TextInput {
+                id: campo
+                // El campo y el filtro son la misma cosa: si se dejan sueltos,
+                // se puede acabar con la malla filtrada y la caja vacía.
+                text: ventana.textoBusqueda
+                anchors.left: lupa.right
+                anchors.leftMargin: tema.hueco * 0.5
+                anchors.right: vaciar.visible ? vaciar.left : parent.right
+                anchors.rightMargin: tema.hueco * 0.5
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                verticalAlignment: TextInput.AlignVCenter
+                clip: true
+                color: tema.texto
+                selectionColor: tema.seleccion
+                selectedTextColor: tema.fondo
+                font.pixelSize: tema.fuente
+                // Buscar mientras se escribe, pero no en cada tecla: con
+                // 100.000 elementos, una consulta por pulsación deja la
+                // ventana pegajosa sin que se note por qué.
+                onTextEdited: rebote.restart()
+                // El ayudante de debajo se maneja desde aquí: el foco no sale del
+                // buscador mientras se elige una etiqueta.
+                Keys.onUpPressed: ventana.ayudante.mover(-1)
+                Keys.onDownPressed: ventana.ayudante.mover(1)
+                onAccepted: {
+                    if (ventana.ayudante.aceptar()) {
+                        cursorPosition = text.length
+                        return
+                    }
+                    rebote.stop()
+                    ventana.textoBusqueda = campo.text
+                    ventana.consultar()
+                    ventana.guardarEnDinamica()
+                    ventana.ayudante.cerrado = true
+                }
+                Keys.onEscapePressed: {
+                    // Primero se cierra el ayudante; otro Esc vacía la búsqueda.
+                    if (ventana.ayudante.abierto) {
+                        ventana.ayudante.cerrado = true
+                        return
+                    }
+                    ventana.aplicarBusqueda("")
+                    focus = false
+                }
+
+                Timer {
+                    id: rebote
+                    interval: 140
+                    onTriggered: {
+                        ventana.textoBusqueda = campo.text
+                        ventana.consultar()
+                        ventana.guardarEnDinamica()
+                    }
+                }
+
+                // El `text: ventana.textoBusqueda` de arriba se rompe en cuanto
+                // alguien escribe `campo.text = …` (el ayudante lo hace al
+                // elegir una etiqueta), y desde ahí vaciar la búsqueda quitaba
+                // el filtro pero dejaba el `#` escrito. Esto lo vuelve a juntar
+                // siempre que la búsqueda cambia por otro lado.
+                Connections {
+                    target: ventana
+                    function onTextoBusquedaChanged() {
+                        if (campo.text !== ventana.textoBusqueda) {
+                            rebote.stop()
+                            campo.text = ventana.textoBusqueda
+                        }
+                    }
+                }
+            }
+
+            Text {
+                anchors.fill: campo
+                verticalAlignment: Text.AlignVCenter
+                visible: campo.text.length === 0 && !campo.activeFocus
+                elide: Text.ElideRight
+                text: qsTr("buscar, #etiqueta, tipo:vídeo…")
+                color: tema.textoTenue
+                font.pixelSize: tema.fuente
+            }
+
+            BotonIcono {
+                id: vaciar
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.right: parent.right
+                anchors.rightMargin: tema.hueco * 0.3
+                visible: campo.text.length > 0
+                icono: "cerrar"
+                pista: ventana.dinamicaActual.length > 0 ? qsTr("salir de la carpeta (Esc)")
+                                                         : qsTr("vaciar la búsqueda (Esc)")
+                // Dentro de una carpeta dinámica, la cruz sale de ella y no le
+                // borra los filtros: para eso se quitan uno a uno.
+                onPulsado: ventana.aplicarBusqueda("")
+            }
+        }
+
+        // Las tres vistas, juntas en una pieza: se elige una de tres, no se
+        // encienden y apagan por separado.
+        Rectangle {
+            id: vistas
+            visible: derecha.conVistas && !derecha.cajaAbierta
+            anchors.verticalCenter: parent.verticalCenter
+            width: filaVistas.width + 2
+            height: Math.round(tema.fuente * 2.3)
+            radius: tema.radio
+            color: "transparent"
+            border.color: tema.borde
+            border.width: 1
+
+            // La marca de la vista puesta, una sola que se desliza de un botón
+            // a otro: se ve el cambio, no solo el resultado.
+            Rectangle {
+                id: marcaVista
+                readonly property Item puesto: {
+                    for (let i = 0; i < botonesVista.count; i++) {
+                        const b = botonesVista.itemAt(i)
+                        if (b && b.activo) return b
+                    }
+                    return null
+                }
+                visible: puesto !== null && !tema.liquido
+                x: puesto ? filaVistas.x + puesto.x : 0
+                y: filaVistas.y
+                width: puesto ? puesto.width : 0
+                height: filaVistas.height
+                radius: tema.radio - 1
+                color: "transparent"
+                border.color: tema.seleccion
+                Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: parent.radius - 1
+                    color: tema.seleccion
+                    opacity: 0.18
+                }
+            }
+
+            // Con vidrio líquido, la marca es una gota de vidrio: la cabeza
+            // salta al botón nuevo deprisa y la cola la sigue con retraso, y
+            // las dos van fundidas, así que por el camino se estira como gel
+            // y al llegar se recoge con un rebote.
+            Item {
+                id: gotaVista
+                visible: tema.liquido && marcaVista.puesto !== null
+                anchors.fill: filaVistas
+                readonly property real destino: marcaVista.puesto ? marcaVista.puesto.x : 0
+                readonly property real ancho: marcaVista.puesto ? marcaVista.puesto.width : 0
+                property real cabeza: destino
+                property real cola: destino
+                Behavior on cabeza { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                Behavior on cola { NumberAnimation { duration: 460; easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
+                // Mientras viaja se aplasta un poco: la gota se estira a lo
+                // largo y adelgaza a lo ancho.
+                readonly property real estiron: Math.min(1, Math.abs(cabeza - cola) / Math.max(1, ancho))
+                // Al pasar por encima de otra vista, la gota se asoma hacia
+                // ella: le sale un bulto fundido que se estira en esa
+                // dirección, sin llegar. Dice «aquí también se puede» sin
+                // pintar una segunda pastilla.
+                readonly property Item rozado: {
+                    for (let i = 0; i < botonesVista.count; i++) {
+                        const b = botonesVista.itemAt(i)
+                        if (b && b.encima && !b.activo) return b
+                    }
+                    return null
+                }
+                property real asomo: rozado ? rozado.x : destino
+                Behavior on asomo { NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 1.4 } }
+                readonly property bool viajando: Math.abs(cabeza - cola) > 0.5
+                Vidrio {
+                    anchors.fill: parent
+                    anchors.margins: -2
+                    fuente: ventana.escenaCristal
+                    compartida: ventana.capturaEscena
+                    radio: height / 2
+                    bisel: height * 0.45
+                    refraccion: tema.fuente * 0.8
+                    dispersion: 0.25
+                    escarcha: 0
+                    // Un velo claro: sin él, sobre el lienzo oscuro la gota
+                    // era un agujero negro con borde.
+                    tinte: tema.brillo
+                    saturacion: 1.8
+                    brillo: 0.9
+                    readonly property real alto: height - 4 - gotaVista.estiron * height * 0.18
+                    caja: Qt.rect(gotaVista.cabeza + 2, (height - alto) / 2, gotaVista.ancho, alto)
+                    // De viaje, la cola; quieta, el bulto que se asoma: un
+                    // tercio del camino hacia la rozada y más pequeño.
+                    readonly property real anchoAsomo: gotaVista.ancho * 0.62
+                    readonly property real xAsomo: gotaVista.destino + (gotaVista.asomo - gotaVista.destino) * 0.42
+                                                   + (gotaVista.ancho - anchoAsomo) / 2
+                    gota: gotaVista.viajando
+                          ? Qt.rect(gotaVista.cola + 2, (height - alto) / 2, gotaVista.ancho, alto)
+                          : Qt.rect(xAsomo + 2, (height - alto * 0.62) / 2, anchoAsomo, alto * 0.62)
+                    radioGota: alto / 2
+                    blanduraGota: gotaVista.ancho * 0.6
+                }
+            }
+
+            Row {
+                id: filaVistas
+                anchors.centerIn: parent
+                Repeater {
+                    id: botonesVista
+                    model: [
+                        { modo: 1, icono: "justificado", pista: qsTr("justificado (Ctrl+L)") },
+                        { modo: 0, icono: "cuadricula", pista: qsTr("cuadrícula (Ctrl+L)") },
+                        { modo: 2, icono: "lista", pista: qsTr("lista (Ctrl+L)") }
+                    ]
+                    delegate: BotonIcono {
+                        required property var modelData
+                        altura: vistas.height - 2
+                        width: Math.round(altura * 1.25)
+                        icono: modelData.icono
+                        pista: modelData.pista
+                        activo: disposicion.modo === modelData.modo
+                        soloTinta: true
+                        onPulsado: disposicion.modo = modelData.modo
+                    }
+                }
+            }
+        }
+
+        Chip {
+            anchors.verticalCenter: parent.verticalCenter
+            soloIcono: derecha.compacta
+            titulo: qsTr("orden")
+            icono: "orden"
+            campo: "orden"
+            opciones: [
+                { texto: qsTr("a mano"), valor: "" },
+                { texto: qsTr("recientes"), valor: "recientes" },
+                { texto: qsTr("antiguos"), valor: "antiguos" },
+                { texto: qsTr("nombre"), valor: "nombre" },
+                { texto: qsTr("peso"), valor: "peso" },
+                { texto: qsTr("estrellas"), valor: "estrellas" },
+                { texto: qsTr("azar"), valor: "azar" }
+            ]
+            otrosNombres: ({
+                "nombre-desc": qsTr("nombre, de la Z a la A"),
+                "peso-asc": qsTr("peso, de menos a más"),
+                "estrellas-asc": qsTr("estrellas, de menos a más"),
+                "tipo": qsTr("tipo"),
+                "tipo-desc": qsTr("tipo, al revés"),
+                "medidas": qsTr("medidas"),
+                "medidas-asc": qsTr("medidas, de menos a más")
+            })
+        }
+
+        Boton {
+            anchors.verticalCenter: parent.verticalCenter
+            icono: "ajustes"
+            texto: derecha.compacta ? (barra.filtrosPuestos > 0 ? String(barra.filtrosPuestos) : "")
+                   : barra.filtrosPuestos > 0 ? qsTr("filtros · %1").arg(barra.filtrosPuestos)
+                                              : qsTr("filtros")
+            pista: derecha.compacta ? qsTr("filtros") : ""
+            altura: Math.round(tema.fuente * 2)
+            discreto: !ventana.verFiltros && barra.filtrosPuestos === 0
+            activo: ventana.verFiltros || barra.filtrosPuestos > 0
+            onPulsado: ventana.verFiltros = !ventana.verFiltros
+        }
+
+        Rectangle { width: 1; height: tema.fuente * 1.4; color: tema.borde; anchors.verticalCenter: parent.verticalCenter }
+
+        BotonIcono {
+            id: botonImportar
+            anchors.verticalCenter: parent.verticalCenter
+            icono: "importar"
+            pista: qsTr("importar, pegar, capturar…")
+            onPulsado: ventana.abrirMenuImportar(botonImportar)
+        }
+        // En la papelera, borrar de verdad: el único botón de este programa
+        // que no tiene vuelta atrás, y por eso solo aparece donde hace algo.
+        Boton {
+            anchors.verticalCenter: parent.verticalCenter
+            texto: qsTr("vaciar papelera")
+            altura: Math.round(tema.fuente * 2)
+            visible: ventana.enPapelera && nucleo.tirados > 0
+            onPulsado: ventana.pedirVaciarPapelera()
+        }
+        // El modo seguro, solo si hay algo marcado o si está puesto.
+        BotonIcono {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: ajustes.modoSeguro || nucleo.hayAdultos
+            icono: ajustes.modoSeguro ? "escudo" : "ojo"
+            activo: ajustes.modoSeguro
+            pista: ajustes.modoSeguro ? qsTr("modo seguro: lo +18 sale difuminado")
+                                      : qsTr("sin censura: se ve todo")
+            onPulsado: ajustes.modoSeguro = !ajustes.modoSeguro
+        }
+        BotonIcono {
+            anchors.verticalCenter: parent.verticalCenter
+            icono: "video"
+            activo: ajustes.videoAlPasar
+            pista: ajustes.videoAlPasar ? qsTr("vídeo al pasar el ratón")
+                                        : qsTr("vídeo quieto")
+            onPulsado: ajustes.videoAlPasar = !ajustes.videoAlPasar
+        }
+        BotonIcono {
+            anchors.verticalCenter: parent.verticalCenter
+            icono: "panel"
+            activo: ajustes.verInspector
+            pista: ajustes.verInspector ? qsTr("plegar el panel de detalle (Ctrl+I)")
+                                        : qsTr("abrir el panel de detalle (Ctrl+I)")
+            onPulsado: ajustes.verInspector = !ajustes.verInspector
+        }
+    }
+
+    // --------------------------------------------------------- los filtros
+    Item {
+        id: filtros
+        anchors { left: parent.left; right: parent.right }
+        y: barra.altoArriba
+        height: barra.altoFiltros
+
+        Rectangle {
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: 1
+            color: tema.borde
+        }
+
+        Row {
+            anchors.verticalCenter: parent.verticalCenter
+            x: tema.margen
+            spacing: tema.hueco * 0.5
+
+            Chip {
+                titulo: qsTr("tipo")
+                icono: "carpeta"
+                campo: "tipo"
+                opciones: [
+                    { texto: qsTr("todo"), valor: "", icono: "todo" },
+                    { texto: qsTr("imágenes"), valor: "imagen", icono: "cuadricula" },
+                    { texto: qsTr("vídeos"), valor: "video", icono: "video" },
+                    { texto: qsTr("audio"), valor: "audio", icono: "orden" },
+                    { texto: qsTr("3D"), valor: "modelo", icono: "forma" },
+                    { texto: qsTr("documentos"), valor: "documento", icono: "pegar" },
+                    { texto: qsTr("fuentes"), valor: "tipografia", icono: "etiqueta" },
+                    { texto: qsTr("RAW"), valor: "raw", icono: "captura" },
+                    { texto: qsTr("páginas web"), valor: "web", icono: "externo" }
+                ]
+            }
+            Chip {
+                titulo: qsTr("etiquetas")
+                icono: "etiqueta"
+                campo: "etiqueta"
+                modo: "etiquetas"
+            }
+            Chip {
+                titulo: qsTr("color")
+                icono: "color"
+                campo: "color"
+                modo: "color"
+            }
+            Chip {
+                titulo: qsTr("importado")
+                icono: "fecha"
+                campo: "fecha"
+                opciones: [
+                    { texto: qsTr("cuando sea"), valor: "" },
+                    { texto: qsTr("hoy"), valor: "hoy" },
+                    { texto: qsTr("ayer"), valor: "ayer" },
+                    { texto: qsTr("7 días"), valor: "7d" },
+                    { texto: qsTr("30 días"), valor: "30d" },
+                    { texto: qsTr("este año"), valor: "año" }
+                ]
+            }
+            Chip {
+                titulo: qsTr("estrellas")
+                icono: "estrella"
+                campo: "estrellas"
+                opciones: [
+                    { texto: qsTr("todas"), valor: "" },
+                    { texto: qsTr("sin estrellas"), valor: "0" },
+                    { texto: "≥ 3", valor: ">=3" },
+                    { texto: "≥ 4", valor: ">=4" },
+                    { texto: "5", valor: "5" }
+                ]
+            }
+            Chip {
+                titulo: qsTr("forma")
+                icono: "forma"
+                campo: "orientacion"
+                opciones: [
+                    { texto: qsTr("cualquiera"), valor: "" },
+                    { texto: qsTr("apaisada"), valor: "apaisada" },
+                    { texto: qsTr("vertical"), valor: "vertical" },
+                    { texto: qsTr("cuadrada"), valor: "cuadrada" }
+                ]
+            }
+            Chip {
+                titulo: qsTr("repetidos")
+                icono: "repetidos"
+                campo: "repetidos"
+                interruptor: "si"
+            }
+            // Mirando repetidos, la limpieza a un clic (solo copias exactas).
+            Boton {
+                altura: Math.round(tema.fuente * 2)
+                visible: Consulta.leer(ventana.textoBusqueda, "repetidos") === "si"
+                texto: qsTr("quitar copias exactas")
+                onPulsado: nucleo.quitarCopiasExactas()
+            }
+        }
+
+        // Cómo se pinta cada celda: con su nombre o sin él, y de qué tamaño.
+        Row {
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.right: parent.right
+            anchors.rightMargin: tema.hueco
+            spacing: tema.hueco * 0.35
+
+            Boton {
+                altura: Math.round(tema.fuente * 2)
+                discreto: true
+                texto: qsTr("nombres")
+                activo: ajustes.verNombres
+                visible: disposicion.modo !== 2
+                onPulsado: ajustes.verNombres = !ajustes.verNombres
+            }
+            BotonIcono {
+                icono: "menos"
+                visible: disposicion.modo !== 2
+                pista: qsTr("celdas más pequeñas (Ctrl+rueda)")
+                onPulsado: ventana.pasoCelda(-1)
+            }
+            BotonIcono {
+                icono: "mas"
+                visible: disposicion.modo !== 2
+                pista: qsTr("celdas más grandes (Ctrl+rueda)")
+                onPulsado: ventana.pasoCelda(1)
+            }
+        }
+    }
+}

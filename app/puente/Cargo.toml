@@ -1,0 +1,18 @@
+[package]
+name = "grimorio-puente"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "grimorio_puente"
+crate-type = ["staticlib"]
+
+[dependencies]
+grimorio-core = { path = "../../crates/grimorio-core" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+tempfile = "3"
+
+[dev-dependencies]
+image = { workspace = true }
