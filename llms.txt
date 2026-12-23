@@ -1,0 +1,22 @@
+# Grimorio Reference
+
+> Open-source Windows visual asset manager for local media, Bilibili and Douyin favorites, video references and MCP-based library organization. 中文开源素材管理器，支持本地视频、B站与抖音收藏夹同步、片段标记和 AI 辅助整理。
+
+## Product
+
+- [Project](https://511wuyaoyao.github.io/grimorio-reference/): Chinese and English overview, demo and supported platforms.
+- [GitHub](https://github.com/511wuyaoyao/grimorio-reference): source code, screenshots and AGPL-3.0-only license.
+- [Download and verification](https://github.com/511wuyaoyao/grimorio-reference/releases/latest): unsigned Windows x64 installer and SHA-256.
+- [Latest release metadata](https://api.github.com/repos/511wuyaoyao/grimorio-reference/releases/latest): version, asset names and download URLs.
+
+## Documentation
+
+- [中文使用指南](https://raw.githubusercontent.com/511wuyaoyao/grimorio-reference/main/README.zh-CN.md): local folders, network mirrors and reference indexes.
+- [English guide](https://raw.githubusercontent.com/511wuyaoyao/grimorio-reference/main/README.en.md): usage and example MCP client configuration.
+- [MCP tools](https://raw.githubusercontent.com/511wuyaoyao/grimorio-reference/main/app/mcp/README.md): 12 local stdio tools. Requires the desktop app with the matching library open. No hosted endpoint.
+- [Privacy](https://raw.githubusercontent.com/511wuyaoyao/grimorio-reference/main/PRIVACY.md): index references do not alter originals. Moving items between network favorites may change a real account.
+- [Build and tests](https://raw.githubusercontent.com/511wuyaoyao/grimorio-reference/main/docs/REFERENCE.md): Rust, Qt 6, WebView2 and CMake.
+
+## Limits
+
+Metadata search, not visual similarity search via MCP. No bulk video download service. Third-party playback and sync may be unavailable. Independent project, not affiliated with Bilibili or Douyin.

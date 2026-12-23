@@ -42,3 +42,10 @@ Pop-Location
 ```
 
 新增平台时先用模拟页面、虚构标识和临时素材库验证。至少覆盖空目录、重复添加、跨平台拒绝、请求超时与写回结果未知。测试中不要写入真实账号。上游的打包与发布说明仅供了解原项目。
+
+## 发布 Windows 安装包
+
+1. 在干净目录按首页命令构建，CMake 配置额外传入 -DGRIMORIO_DEV_PATHS=OFF。Rust 构建可通过 RUSTFLAGS 的 --remap-path-prefix 替换用户目录和项目绝对路径。编译 CLI，保持 GRIMORIO_PAQUETE 关闭。
+2. 创建 dist/Grimorio，复制 grimorio.exe、grim.exe 和 grim-recorte.exe。按 [Windows 构建指南](WINDOWS.md) 用 windeployqt 部署 Qt、媒体插件及运行库，包含对应架构的 MSVC CRT、dxcompiler.dll 和 dxil.dll。
+3. 复制 LICENSE.md、PRIVACY.md、installer/AVISOS-TERCEROS.txt、installer/licencias 与 WebView2 SDK 的 LICENSE.txt 和 NOTICE.txt。检查文件清单，不包含调试符号、库、真实路径和会话数据。
+4. 使用 Inno Setup 6 编译 installer/windows/reference.iss。更新版本号后在临时路径验证安装、启动、MCP 与卸载。为最终文件计算 SHA-256。发布时同时提供对应源码。安装目录和快捷方式独立，程序仍可能与原版共用用户偏好和最近打开记录。

@@ -892,3 +892,5 @@ B 站官方播放与抖音共用 network/core/WebFrames.h 传递画面。B 站�
 索引间拖拽移动引用，保留原素材和其他索引。来源拖入索引只添加引用。同平台已绑定收藏夹之间的移动按原有队列同步，索引间移动不写回网站。
 
 [桌面命令桥](puente/README.md) 处理素材归属与索引引用。
+
+Windows 安装包关闭 GRIMORIO_DEV_PATHS，避免把开发目录写进程序。演示截图和 GIF 使用独立库。详见[发布说明](../docs/REFERENCE.md#发布-windows-安装包)。

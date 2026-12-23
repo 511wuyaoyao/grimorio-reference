@@ -169,11 +169,14 @@ qt_add_resources(grimorio "network_ui" PREFIX "/" FILES network/core/NetworkCove
 qt_add_resources(grimorio "douyin" PREFIX "/" BASE network FILES network/douyin/read.js network/douyin/navigate.js network/douyin/move.js network/douyin/playback/media.js)
 qt_add_resources(grimorio "bili" PREFIX "/" FILES network/bilibili/BiliSettings.qml network/bilibili/BiliCover.qml network/bilibili/playback/media.js network/bilibili/playback/official.js network/bilibili/sync.js network/bilibili/BiliSource.qml)
 add_dependencies(grimorio puente recorte)
+option(GRIMORIO_DEV_PATHS "Embed local checkout paths for development tools" ON)
+if(GRIMORIO_DEV_PATHS)
 target_compile_definitions(grimorio PRIVATE GRIMORIO_CARGO_SALIDA="${CARGO_SALIDA}")
 # El modelo de quitar fondos, mientras se desarrolla: `modelos/` en la raíz del
 # código (ver herramientas/modelo/preparar.py). Los paquetes lo llevan al lado.
 target_compile_definitions(grimorio PRIVATE GRIMORIO_MODELOS="${RAIZ}/modelos")
 target_compile_definitions(grimorio PRIVATE GRIMORIO_NAVEGADOR="${RAIZ}/navegador")
+endif()
 
 qt_add_resources(grimorio "interfaz"
     PREFIX "/"

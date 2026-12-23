@@ -1,14 +1,31 @@
-<p align="center"><img src="app/icono/grimorio-256.png" alt="" width="88"></p>
+# Grimorio Reference · 开源视觉素材管理器
 
-# Grimorio Reference
+将 **本地素材、B 站（Bilibili）和抖音（Douyin）收藏夹** 放在同一个 Windows 视频参考库里。用主题索引整理分镜、动作与镜头，让 AI Agent 通过内置 MCP Server 搜索和归类素材。
 
-**把散落在硬盘、B 站和抖音里的视觉参考，放进同一个按主题整理的素材库。**
+[**下载 Windows x64 安装包**](https://github.com/511wuyaoyao/grimorio-reference/releases/download/v0.1.31-r1/Grimorio-Reference-0.1.31-r1-windows-x64.exe)　·　[版本与校验值](https://github.com/511wuyaoyao/grimorio-reference/releases/latest)　·　[中文指南](README.zh-CN.md)　·　[English](README.en.md)　·　[MCP 接入](app/mcp/README.md)　·　[隐私](PRIVACY.md)
 
-Windows 桌面开发版 · 简体中文 · Rust / Qt 6 / WebView2 · [AGPL v3](LICENSE.md)
+![Grimorio Reference 中文界面，左边并列素材来源与主题索引，中间是色彩脚本，右侧显示色板与标签](docs/showcase/library.png)
 
-[使用指南](README.zh-CN.md) · [构建与测试](docs/REFERENCE.md) · [MCP 接入](app/mcp/README.md) · [数据与隐私](PRIVACY.md) · [上游项目](https://github.com/Dohkku/grimorio)
+**Grimorio Reference** is an open-source Windows digital asset manager and video reference library for artists, animators and editors. It combines local files, Bilibili and Douyin favorites sync, video bookmarks, clip markers and a local Model Context Protocol (MCP) server.
 
-比如你在为一场追逐戏找镜头。硬盘里有分镜，B 站收藏了摄影拆解，抖音里有一段运镜。新建一个「追逐 · 跟拍」索引，把三条素材拖进去，就能连续查看。删掉索引里的引用，原文件和网站收藏都保留。
+## 从色彩脚本到镜头精选
+
+![将一张素材从色彩脚本拖到镜头精选，然后打开目标索引查看](docs/showcase/index.gif)
+
+拖动一次，原索引从 36 项变为 35 项，目标索引从 8 项变为 9 项。磁盘原件保持原位。演示使用独立示例库和原创插画。
+
+## 安装与 Release
+
+[**0.1.31-r1 · Windows 10 / 11 x64**](https://github.com/511wuyaoyao/grimorio-reference/releases/tag/v0.1.31-r1)。下载安装程序后，从开始菜单打开 **Grimorio Reference**。安装包未签名，下载后请按发布页校验 SHA-256。网络功能需要 WebView2 Runtime。首次试用建议新建一个空库。
+
+## 常见使用场景
+
+- **如何统一整理 B站收藏夹、抖音收藏夹和本地视频？** 关联所需来源，在第二栏建立跨来源索引。只做分类时请用索引，移动网络收藏可能修改真实账号。
+- **如何给视频标记多个片段？** 在查看器中设置播放范围，保存起止位置。仅保存范围不会重新编码。
+- **如何让 AI 搜索本地素材库？** 先打开目标库，再通过 [MCP Server](app/mcp/README.md) 调用 `status`、`list_folders`、`search_items`。支持元数据查询，不提供视觉向量检索。
+- **想找 Eagle 或 Billfish 的开源替代方案？** 如果重点是整理视觉参考、管理视频书签和混合来源，可以试用本项目。未提供这两款产品的专用库迁移工具。
+
+[项目主页](https://511wuyaoyao.github.io/grimorio-reference/) · [Agent 速查](llms.txt) · [构建与测试](docs/REFERENCE.md) · [上游项目](https://github.com/Dohkku/grimorio)
 
 ## 两个侧栏，三类文件夹
 
@@ -29,6 +46,8 @@ Windows 桌面开发版 · 简体中文 · Rust / Qt 6 / WebView2 · [AGPL v3](L
 
 网络功能依赖第三方网页和账号权限，可能因页面更新、登录过期或访问限制而失效。使用官方播放器可能留下观看记录。建议先阅读[数据说明](PRIVACY.md)。
 
+![Grimorio Reference 查看器，选中一张分镜查看评级与细节](docs/showcase/viewer.png)
+
 ## 从源码运行
 
 在已配置 MSVC x64、Qt 6.8、Rust、CMake 和 Ninja 的 Windows 终端运行。将 Qt 路径改为本机安装位置。
@@ -41,7 +60,7 @@ cmake --build app/build --target grimorio
 .\app\build\grimorio.exe
 ```
 
-本仓库发布源码，未提供安装包或便携版。其他平台没有验证这些扩展。更多细节见[开发指南](docs/REFERENCE.md)。
+Windows 安装程序见 Release。其他平台没有验证这些扩展。更多细节见[开发指南](docs/REFERENCE.md)。
 
 ## 来源与许可
 
