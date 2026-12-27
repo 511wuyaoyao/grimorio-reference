@@ -41,6 +41,7 @@ Window {
             f = folderLookup[f.padre]
         }
         if (folderSource === "index") parts.unshift("索引")
+        if (folderSource === "project") parts.unshift("项目")
         return parts.join(" / ")
     }
     readonly property bool switchingFolder: navigate.running || nucleo.folderLoading
@@ -568,7 +569,7 @@ Window {
             { texto: qsTr("exportar…"), valor: "exportar", icono: "exportar", atajo: "Ctrl+E" },
             { texto: qsTr("rehacer miniatura"), valor: "miniatura", icono: "ojo" },
             { separador: true },
-            { texto: enIndice ? "添加到其他索引…" : qsTr("mover a…"), valor: "mover", icono: "carpeta" },
+            { texto: enIndice ? "添加到索引或项目…" : qsTr("mover a…"), valor: "mover", icono: "carpeta" },
             { texto: videoCard ? "重命名…" : varios ? qsTr("renombrar…") : qsTr("renombrar"),
               valor: "renombrar", icono: "lapiz", atajo: "F2" }
         ]
@@ -1009,7 +1010,7 @@ Window {
                 case "videoWeb":
                     desplegable.abrir(anclaje, {
                         modo: "texto",
-                        pista: Textos.zh() ? "粘贴 B 站、抖音、YouTube 或小红书链接" : "Bilibili / Douyin / YouTube / Xiaohongshu",
+                        pista: Textos.zh() ? "粘贴 B 站、抖音、YouTube、Instagram 或小红书链接" : "Bilibili / Douyin / YouTube / Instagram / Xiaohongshu",
                         alElegir: function (u) { traer.guardarVideoWeb(u, ventana.carpetaActual) }
                     })
                     break
@@ -1378,7 +1379,7 @@ Window {
                     anchors.left: parent.left
                     anchors.leftMargin: tema.hueco
                     anchors.verticalCenter: parent.verticalCenter
-                    text: indexPanel.expanded ? "‹  索引" : "›"
+                    text: indexPanel.expanded ? "‹" : "›"
                     font.pixelSize: tema.fuente * (indexPanel.expanded ? 1.05 : 1.5)
                     font.weight: Font.DemiBold
                     color: tema.seleccion
@@ -1395,12 +1396,12 @@ Window {
                 anchors.top: indexHeader.bottom
                 anchors.topMargin: tema.hueco
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "索\n引"
+                text: lateral.referenceGroup === "project" ? "项\n目" : "索\n引"
                 font.pixelSize: tema.fuente
                 color: tema.seleccion
             }
             MouseArea {
-                width: parent.width - (indexPanel.expanded ? addIndex.width + tema.hueco : 0)
+                width: indexPanel.expanded ? indexPanel.rail : parent.width
                 height: indexPanel.expanded ? indexHeader.height : parent.height
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
@@ -1408,6 +1409,46 @@ Window {
                     const opening = !indexPanel.expanded
                     if (opening && indexPanel.maximum < indexPanel.minimum) ajustes.verInspector = false
                     ajustes.verIndice = opening
+                }
+            }
+            Row {
+                anchors { left: parent.left; leftMargin: indexPanel.rail; right: addIndex.left; top: parent.top }
+                height: indexHeader.height
+                visible: indexPanel.expanded
+                Repeater {
+                    model: ["index","project"]
+                    delegate: Item {
+                        id: refTab
+                        required property string modelData
+                        objectName: "reference-" + modelData
+                        readonly property bool selected: lateral.referenceGroup === modelData
+                        width: parent.width / 2
+                        height: parent.height
+                        Text {
+                            anchors.centerIn: parent
+                            text: refTab.modelData === "project" ? "项目" : "索引"
+                            font.pixelSize: tema.fuente
+                            font.weight: refTab.selected ? Font.DemiBold : Font.Normal
+                            color: refTab.selected ? tema.seleccion : hitTab.containsMouse ? tema.texto : tema.textoTenue
+                        }
+                        Rectangle {
+                            anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+                            width: tema.fuente * 2
+                            height: 2
+                            color: tema.seleccion
+                            visible: refTab.selected
+                        }
+                        MouseArea {
+                            id: hitTab
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            hoverEnabled: true
+                            onClicked: {
+                                lateral.forceActiveFocus()
+                                lateral.referenceGroup = refTab.modelData
+                            }
+                        }
+                    }
                 }
             }
             BotonIcono {
@@ -1418,7 +1459,7 @@ Window {
                 anchors.rightMargin: tema.hueco * 0.6
                 anchors.verticalCenter: indexHeader.verticalCenter
                 icono: "mas"
-                pista: "新建索引文件夹 · 来源拖入添加引用，索引间拖动移走引用"
+                pista: lateral.referenceGroup === "project" ? "新建项目文件夹 · 拖入素材添加引用" : "新建索引文件夹 · 来源拖入添加引用，索引间拖动移走引用"
                 onPulsado: lateral.nuevaCarpeta("", true)
             }
             Item {
@@ -1692,7 +1733,7 @@ Window {
                 Text {
                     width: parent.width
                     wrapMode: Text.Wrap
-                    text: renameVideo.errorText || "来源和所有索引共用此名称，原文件和网页标题保持不变。"
+                    text: renameVideo.errorText || "来源、索引和项目共用此名称，原文件和网页标题保持不变。"
                     font.pixelSize: tema.fuente * 0.9
                     color: tema.textoTenue
                 }
@@ -1811,6 +1852,41 @@ Window {
 
     // Desenlazar una carpeta quita de la biblioteca todo lo que venía de ella:
     // se pregunta antes, diciendo que el disco no se toca.
+    function folderDeleteLabel(id) {
+        if (nucleo.vigiladaDe(id)) return "解除关联…"
+        if (biliSync.folders[id]?.remote || nucleo.douyinFolders[id]?.remote) return "从参考库隐藏…"
+        return "删除文件夹…"
+    }
+    function askFolderDelete(id) {
+        const folder = folderLookup[id]
+        if (!folder || folderDelete.abierto || confirmarDesenlace.abierto) return
+        const link = nucleo.vigiladas.find(v => v.carpeta === id)
+        if (link?.enlazada) { preguntarDesenlace(link.id,folder.nombre); return }
+        const hide = biliSync.folders[id]?.remote || nucleo.douyinFolders[id]?.remote
+        folderDelete.targetId = id
+        folderDelete.action = link ? "unlink" : hide ? folder.source : "delete"
+        folderDelete.preguntar(folderDeleteLabel(id).replace("…","") + "「" + folder.nombre + "」？",
+            link ? "停止自动导入，保留已导入的素材和磁盘文件。" :
+            hide ? "保留网站收藏，可在平台设置中重新显示。仅属于此收藏夹的素材也会隐藏。" :
+            "同时移除子文件夹和其中的归属关系，保留素材、原文件和其他文件夹中的引用。",
+            link ? "解除关联" : hide ? "隐藏" : "删除")
+    }
+    Confirmar {
+        id: folderDelete
+        objectName: "folderDelete"
+        property string targetId: ""
+        property string action: ""
+        onAceptado: {
+            const id = targetId
+            if (!ventana.folderLookup[id]) return
+            if (action === "unlink") {
+                const link = nucleo.vigiladas.find(v => v.carpeta === id)
+                if (link) nucleo.dejarDeVigilar(link.id)
+            } else if (action === "bilibili") biliSync.setFolders({[id]:true})
+            else if (action === "douyin") nucleo.setDouyinFolders({[id]:true})
+            else nucleo.borrarCarpeta(id)
+        }
+    }
     property string desenlacePendiente: ""
     function preguntarDesenlace(id, nombre) {
         desenlacePendiente = id
@@ -2050,7 +2126,10 @@ Window {
         sequence: "Escape"
         enabled: !ventana.escribiendo
         onActivated: {
-            if (confirmacion.abierto) confirmacion.abierto = false
+            if (folderDelete.abierto) folderDelete.abierto = false
+            else if (confirmarDesenlace.abierto) confirmarDesenlace.abierto = false
+            else if (menuBiblioteca.visible) menuBiblioteca.cerrar()
+            else if (confirmacion.abierto) confirmacion.abierto = false
             else if (confirmarBorrado.abierto) confirmarBorrado.abierto = false
             else if (confirmarModelo.abierto) confirmarModelo.abierto = false
             else if (preguntaPila.abierto) preguntaPila.abierto = false
@@ -2144,6 +2223,27 @@ Window {
         sequence: "Ctrl+Shift+N"
         enabled: !ventana.escribiendo
         onActivated: ventana.nuevaCarpeta("")
+    }
+    Shortcut {
+        sequence: "Backspace"
+        autoRepeat: false
+        enabled: lateral.renameTarget !== "" && !ventana.escribiendo && !ventana.visorAbierto &&
+            !ventana.editorAbierto && !menuBiblioteca.visible && !desplegable.visible &&
+            !folderDelete.abierto && !confirmarDesenlace.abierto && !panelAjustes.abierto &&
+            !panelVinculos.abierto && !confirmacion.abierto && !confirmarBorrado.abierto &&
+            !avisoPapelera.abierto && !preguntaPila.abierto && (!menuCarpeta.visible || (!menuCarpeta.dinamica && menuCarpeta.modo === "acciones"))
+        onActivated: {
+            const id = lateral.renameTarget
+            if (menuCarpeta.visible) menuCarpeta.cerrar()
+            ventana.askFolderDelete(id)
+        }
+    }
+    Shortcut {
+        sequence: "Backspace"
+        autoRepeat: false
+        enabled: desplegable.visible && desplegable.opciones.length === 1 &&
+                 desplegable.opciones[0].valor === "forgetLibrary" && !ventana.escribiendo
+        onActivated: desplegable.elegir("forgetLibrary")
     }
     // F2 opens the shared video name editor or the existing file/batch editor.
     Shortcut {

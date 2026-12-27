@@ -170,6 +170,14 @@ public:
     bool reusedController=false;
     void setToolbar(QWidget *bar) { toolbar=bar; bar->show(); ajustar(); }
     std::function<void(ICoreWebView2_4*)> onReady;
+    static QByteArray playbackScript(QFile &file) {
+        auto source=file.readAll();
+        if(source.contains("/*GRIM_AUDIO*/")) {
+            QFile audio(":/core/webAudio.js");
+            if(audio.open(QIODevice::ReadOnly)) source.replace("/*GRIM_AUDIO*/",audio.readAll());
+        }
+        return source;
+    }
     void readPage(const QString &resource,std::function<void(QJsonArray)> done, QJsonObject args={}) {
         QFile script(resource);
         ComPtr<ICoreWebView2> web;
@@ -186,7 +194,7 @@ public:
                 }
                 return S_OK;
             });
-        auto source=script.readAll();
+        auto source=playbackScript(script);
         if (!args.isEmpty()) source += "(" + QJsonDocument(args).toJson(QJsonDocument::Compact) + ")";
         if (FAILED(web->ExecuteScript(QString::fromUtf8(source).toStdWString().c_str(),handler.Get()))) done({});
     }
@@ -218,7 +226,7 @@ public:
         if (!file.open(QIODevice::ReadOnly) || !controller || FAILED(controller->get_CoreWebView2(&web))) {
             fallo(); return;
         }
-        const auto script = file.readAll() + "(" + QJsonDocument(plan).toJson(QJsonDocument::Compact) + ")";
+        const auto script = playbackScript(file) + "(" + QJsonDocument(plan).toJson(QJsonDocument::Compact) + ")";
         if (FAILED(web->ExecuteScript(QString::fromUtf8(script).toStdWString().c_str(), nullptr))) fallo();
     }
     explicit VideoWeb(const QUrl &u, std::function<void(QJsonObject)> cb = {}, bool background=false, bool playback=false) : url(u), reply(std::move(cb)) {

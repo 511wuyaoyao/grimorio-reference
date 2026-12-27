@@ -63,6 +63,7 @@
         bridge.addEventListener("sharedbufferreceived",e=>{
             if(e.additionalData?.dyFrames!==id || bytes) return
             bytes=new Uint8Array(e.getBuffer())
+            /*GRIM_AUDIO*/
             for(const name of ["play","pause","ended","seeked"]) video.addEventListener(name,()=>{
                 if(!ended && valid()) send(status())
             })

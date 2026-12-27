@@ -1,7 +1,7 @@
 use grimorio_core::import::{self, ImportOptions};
 use grimorio_core::{Error, Library, Result};
 
-fn identity(url: &str) -> Option<String> {
+pub(super) fn identity(url: &str) -> Option<String> {
     let url = url
         .strip_prefix("https://")
         .or_else(|| url.strip_prefix("http://"))?;
@@ -23,6 +23,12 @@ fn identity(url: &str) -> Option<String> {
         }
         ["watch"] if site("youtube.com") => format!("yt:{}", get("v=")?),
         ["shorts" | "embed" | "live", id] if site("youtube.com") => format!("yt:{id}"),
+        ["embed", id] if host == "youtube-nocookie.com" => format!("yt:{id}"),
+        ["reel" | "reels" | "p" | "tv", id] | [_, "reel" | "reels" | "p" | "tv", id]
+            if matches!(host, "instagram.com" | "m.instagram.com") =>
+        {
+            format!("ig:{id}")
+        }
         [id] if host == "youtu.be" => format!("yt:{id}"),
         ["explore", id] | ["discovery", "item", id] if site("xiaohongshu.com") => {
             format!("xhs:{id}")
@@ -51,16 +57,33 @@ pub fn prepare(
     }
     crate::comandos::require_leaf(lib, folder)?;
     let key = identity(source).ok_or_else(|| Error::Invalid("无法识别作品链接".into()))?;
+    if let Some(id) = catalog(lib)?.remove(&key) {
+        return Ok(Addition::Existing(id));
+    }
+    create(lib, folder, source, title, html)
+}
+
+pub(super) fn catalog(lib: &Library) -> Result<super::Map<String, String>> {
+    let mut out = super::Map::new();
     {
         let mut stmt=lib.index().conn.prepare(
             "SELECT id,source FROM items WHERE trashed=0 AND ext IN ('html','htm') AND source IS NOT NULL ORDER BY id")?;
         let mut rows = stmt.query([])?;
         while let Some(row) = rows.next()? {
-            if identity(&row.get::<_, String>(1)?).as_ref() == Some(&key) {
-                return Ok(Addition::Existing(row.get(0)?));
+            if let Some(key) = identity(&row.get::<_, String>(1)?) {
+                out.entry(key).or_insert(row.get(0)?);
             }
         }
     }
+    Ok(out)
+}
+pub(super) fn create(
+    lib: &mut Library,
+    folder: &str,
+    source: &str,
+    title: &str,
+    html: &str,
+) -> Result<Addition> {
     // Build one library card only after the serialized lookup misses.
     let temp = tempfile::tempdir_in(lib.root()).map_err(|e| Error::Invalid(e.to_string()))?;
     let name: String = title
@@ -134,6 +157,11 @@ fn link_keys() {
             "m.bilibili.com/video/BV1xx411c7mD",
         ),
         ("www.douyin.com/video/123?share=1", "douyin.com/note/123"),
+        (
+            "instagram.com/reel/Ab_1/?igsh=secret",
+            "www.instagram.com/name/p/Ab_1/",
+        ),
+        ("youtube-nocookie.com/embed/abc", "youtube.com/shorts/abc"),
         ("youtu.be/abc", "youtube.com/watch?v=abc&t=12"),
         (
             "www.xiaohongshu.com/explore/123",

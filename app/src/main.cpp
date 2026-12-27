@@ -329,7 +329,7 @@ int main(int argc, char **argv)
     // `~/.config/Grimorio/Grimorio.conf` de Linux. Tiene que ir antes del
     // primer QSettings.
     QSettings::setDefaultFormat(QSettings::IniFormat);
-    if (app.arguments().contains("--bench") && qEnvironmentVariableIsSet("GRIM_TEST_SETTINGS"))
+    if (!qEnvironmentVariableIsEmpty("GRIM_TEST_SETTINGS"))
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, qEnvironmentVariable("GRIM_TEST_SETTINGS"));
 #endif
     // En Wayland la ventana se empareja con su .desktop por este nombre, y de

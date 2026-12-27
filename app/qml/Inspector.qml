@@ -159,7 +159,7 @@ Rectangle {
         for (let i = 0; i < cs.length; i++) {
             if (ventana.isGroup(cs[i].id)) continue
             if (ventana.enIndice && !cs[i].indice) continue
-            ops.push({ texto: " ".repeat(cs[i].nivel) + (cs[i].indice ? "↗ " : "") + cs[i].nombre, valor: cs[i].id, icono: "carpeta" })
+            ops.push({ texto: " ".repeat(cs[i].nivel) + (cs[i].source === "project" ? "项目 · " : cs[i].indice ? "索引 · " : "") + cs[i].nombre, valor: cs[i].id, icono: "carpeta" })
         }
         if (ops.length === 0) {
             ventana.nuevaCarpeta("")
@@ -845,14 +845,14 @@ Rectangle {
                         id: botonMover
                         width: (parent.width - parent.spacing) / 2
                         icono: "carpeta"
-                        texto: ventana.enIndice ? "添加到索引…" : qsTr("mover a…")
+                        texto: ventana.enIndice ? "添加到索引或项目…" : qsTr("mover a…")
                         onPulsado: inspector.moverA(botonMover)
                     }
                     Boton {
                         width: (parent.width - parent.spacing) / 2
                         icono: ventana.enIndice ? "salir" : "papelera"
                         texto: ventana.enIndice ? "移除引用" : ventana.enPapelera ? qsTr("recuperar") : qsTr("papelera")
-                        pista: ventana.enIndice ? "只移除本索引中的引用，保留原素材" : ventana.enPapelera ? qsTr("sacar de la papelera")
+                        pista: ventana.enIndice ? "只移除当前文件夹中的引用，保留原素材" : ventana.enPapelera ? qsTr("sacar de la papelera")
                                                   : qsTr("a la papelera (Supr)")
                         onPulsado: ventana.enPapelera ? ventana.recuperar()
                                                       : ventana.tirar()

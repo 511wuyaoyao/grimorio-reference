@@ -247,7 +247,7 @@ Item {
 
             readonly property var lista: nucleo.vigiladas
             readonly property bool conBili: Qt.platform.os === "windows"
-            readonly property real extra: conBili ? bili.height + douyin.height + 2 * hueco : 0
+            readonly property real extra: conBili ? bili.height + douyin.height + youtubeCard.height + instagramCard.height + 4 * hueco : 0
             readonly property int cuantos: lista.length + 2
             readonly property real anchoNodo: Math.min(panel.f * 26, width * 0.48)
             readonly property real altoNodo: Math.round(panel.f * 5.6)
@@ -474,6 +474,60 @@ Item {
                 x: lienzo.xCarpetas
                 y: bili.y + bili.height + lienzo.hueco
                 width: lienzo.anchoNodo
+            }
+
+            component WebListSource: NetworkSource {
+                id: card
+                required property string platform
+                readonly property string site: platform === "youtube" ? "YouTube" : "Instagram"
+                readonly property string kind: platform === "youtube" ? "播放列表" : "收藏集"
+                readonly property int count: nucleo.carpetas.filter(f => f.source === card.platform).length
+                visible: lienzo.conBili
+                x: lienzo.xCarpetas
+                width: lienzo.anchoNodo
+                title: site + " " + kind
+                linked: count > 0
+                status: linked ? "已关联 " + count + " 个" + kind : "登录后打开" + kind + "，读取已加载的作品"
+                Boton {
+                    objectName: "settings-" + card.platform
+                    centrado: false
+                    texto: card.site + " 设置"
+                    onPulsado: { panel.cerrar(); ventana.abrirAjustes(card.platform) }
+                }
+                Boton {
+                    centrado: false
+                    activo: true
+                    texto: card.linked ? "读取" + card.kind : "登录并读取"
+                    onPulsado: {
+                        if (card.linked) traer.openCollection(card.platform, "")
+                        else traer.loginCollection(card.platform)
+                    }
+                }
+            }
+            WebListSource {
+                id: youtubeCard
+                platform: "youtube"
+                y: douyin.y + douyin.height + lienzo.hueco
+            }
+            WebListSource {
+                id: instagramCard
+                platform: "instagram"
+                y: youtubeCard.y + youtubeCard.height + lienzo.hueco
+            }
+            Repeater {
+                model: [youtubeCard, instagramCard]
+                delegate: Conexion {
+                    required property var modelData
+                    visible: lienzo.conBili
+                    width: lienzo.contentWidth
+                    height: lienzo.contentHeight
+                    x1: nodoBiblio.x + nodoBiblio.width
+                    y1: nodoBiblio.y + nodoBiblio.height/2
+                    x2: lienzo.xCarpetas
+                    y2: modelData.y + modelData.height/2
+                    fantasma: !modelData.linked
+                    viva: modelData.linked
+                }
             }
 
             // ---------------------------------------- conectar una nueva

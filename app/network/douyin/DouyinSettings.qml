@@ -62,6 +62,26 @@ Column {
         Note { visible: text.length > 0; text: Qt.platform.os === "windows" ? douyinCovers.warning : "" }
         Note { visible: text.length > 0; text: nucleo.douyinStatus; color: tema.texto }
     }
+    Section {
+        Heading { text: "默认清晰度" }
+        Flow {
+            width: parent.width
+            spacing: tema.hueco * 0.55
+            Repeater {
+                model: [0,2160,1440,1080,720,540,480,360,-1]
+                delegate: Boton {
+                    required property int modelData
+                    objectName: "douyin-quality-" + modelData
+                    centrado: false
+                    texto: modelData === 0 ? "最高可用" : modelData === -1 ? "智能" :
+                           modelData === 2160 ? "4K" : modelData === 1440 ? "2K" : modelData + "P"
+                    activo: nativeDouyin.quality === modelData
+                    onPulsado: nativeDouyin.quality = modelData
+                }
+            }
+        }
+        Note { text: "下次打开普通视频时生效。优先选择不超过指定清晰度的最高档。可选画质取决于作品和抖音登录状态。图集沿用网页画质。" }
+    }
     FolderScope {
         width: page.width
         folders: nucleo.douyinFolders

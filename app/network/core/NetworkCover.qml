@@ -15,12 +15,21 @@ Item {
         return m ? m[1] : ""
     }
     readonly property string bv: bili.bv
-    readonly property url image: dy ? poster : bili.image
+    readonly property string social: windows && link ? traer.socialCode(link) : ""
+    property url socialPoster
+    onSocialChanged: socialPoster = social ? traer.socialCover(social) : ""
+    Connections {
+        target: root.social ? traer : null
+        function onSocialCoverReady(code) {
+            if (code === root.social) root.socialPoster = traer.socialCover(code)
+        }
+    }
+    readonly property url image: social ? socialPoster : dy ? poster : bili.image
     // Keep the underlying file URL for playback and cache validation.
     readonly property url displayImage: {
         const path = String(image)
         const pos = path.lastIndexOf("/cache/")
-        return pos < 0 ? image : "image://grim/poster/" + path.slice(pos+1)
+        return social || pos < 0 ? image : "image://grim/poster/" + path.slice(pos+1)
     }
     property url poster
     property string watched

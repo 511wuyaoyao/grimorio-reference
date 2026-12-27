@@ -225,6 +225,7 @@
         bridge.addEventListener("sharedbufferreceived",e=>{
             if(e.additionalData?.dyFrames!==id || bytes) return
             bytes=new Uint8Array(e.getBuffer())
+            /*GRIM_AUDIO*/
             for(const name of ["play","pause","ended","seeked"]) video.addEventListener(name,()=>{
                 if(!ended && valid()) send(status())
             })
@@ -234,6 +235,35 @@
             paint()
         })
         return true
+    }
+    // Resolve only the clarity control belonging to this video. A page can
+    // keep the previous player mounted while switching to the next work.
+    if(!note && Number.isInteger(plan.quality)) {
+        const root=chosen.closest?.("xg-video-container")?.parentElement || container
+        const menu=root?.querySelector?.(".xgplayer-playclarity-setting")
+        const rows=[...(menu?.querySelectorAll(".item") || [])]
+        const options=[]
+        for(const el of rows) {
+            const label=el.textContent.trim()
+            if(/登录|会员|付费|开通|解锁|专享|客户端/.test(label) || el.getAttribute("aria-disabled")==="true" || el.classList.contains("disabled")) continue
+            const m=label.match(/(4320|2160|1440|1080|720|540|480|360)\s*[pP]/)
+            const height=m ? Number(m[1]) : /8K/i.test(label)?4320:/4K/i.test(label)?2160:/2K/i.test(label)?1440:
+                /原画|原始/.test(label)?9999:/智能|自动/.test(label)?-1:0
+            if(height) options.push({el,height})
+        }
+        const levels=options.filter(o=>o.height>0).sort((a,b)=>b.height-a.height)
+        const target=plan.quality===-1 ? options.find(o=>o.height===-1)
+            : levels.find(o=>!plan.quality || o.height<=plan.quality) || levels.at(-1)
+        if(!plan.attempted && target && !target.el.classList.contains("selected")) {
+            const before=source(chosen)
+            target.el.click()
+            return ["quality",before]
+        }
+        if(plan.attempted && plan.waiting && source(chosen)===plan.before &&
+           (!target?.el.classList.contains("selected") || !chosen.videoWidth ||
+            (target.height>0 && target.height!==9999 && Math.min(chosen.videoWidth,chosen.videoHeight)!==target.height)))
+            return ["waiting"]
+        if(!plan.attempted && !rows.length && root && plan.grace) return ["menu"]
     }
     const u = new URL(source(chosen))
     if(!note && u.protocol==="blob:" && chosen.readyState>=2 && chosen.videoWidth>0 &&

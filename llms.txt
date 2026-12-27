@@ -13,7 +13,7 @@
 
 - [中文使用指南](https://raw.githubusercontent.com/511wuyaoyao/grimorio-reference/main/README.zh-CN.md): local folders, network mirrors and reference indexes.
 - [English guide](https://raw.githubusercontent.com/511wuyaoyao/grimorio-reference/main/README.en.md): usage and example MCP client configuration.
-- [MCP tools](https://raw.githubusercontent.com/511wuyaoyao/grimorio-reference/main/app/mcp/README.md): 12 local stdio tools. Requires the desktop app with the matching library open. No hosted endpoint.
+- [MCP tools](https://raw.githubusercontent.com/511wuyaoyao/grimorio-reference/main/app/mcp/README.md): 13 local stdio tools including create_project for project reference folders. Requires the desktop app with the matching library open. No hosted endpoint.
 - [Privacy](https://raw.githubusercontent.com/511wuyaoyao/grimorio-reference/main/PRIVACY.md): index references do not alter originals. Moving items between network favorites may change a real account.
 - [Build and tests](https://raw.githubusercontent.com/511wuyaoyao/grimorio-reference/main/docs/REFERENCE.md): Rust, Qt 6, WebView2 and CMake.
 

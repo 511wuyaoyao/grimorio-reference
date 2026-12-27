@@ -290,6 +290,7 @@ void BiliPlayer::startOfficial(QObject *target,const QUrl &link) {
             if (!frames->start(officialId)) return fail(QStringLiteral("无法传递官方播放器画面"));
             return;
         }
+        if (frames->acceptAudio(msg)) return;
         if (msg.contains("format")) {
             auto frame=frames->copy(msg);
             if (!frame.isValid()) return fail(QStringLiteral("网页视频帧不可用"));

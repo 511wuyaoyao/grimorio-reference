@@ -6,6 +6,21 @@
 #include <QPainter>
 #include <QRegularExpression>
 #include <QUrlQuery>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QDateTime>
+#include "../network/core/CoverCache.h"
+#ifdef Q_OS_WIN
+#include <QPushButton>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QInputDialog>
+#include <memory>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QDialogButtonBox>
+#include <QSettings>
+#endif
 
 namespace {
 QUrl enlace(const QString &texto)
@@ -16,8 +31,31 @@ QUrl enlace(const QString &texto)
     if (!u.isValid() || !u.userInfo().isEmpty() || u.port() != -1) return {};
     const auto host = u.host().toLower();
     const auto path = u.path();
+    static const QRegularExpression yt(QStringLiteral(R"(^/(?:shorts/|embed/|live/)?([\w-]{11})/?$)"));
+    static const QRegularExpression insta(QStringLiteral(R"(^/(?:[\w.]+/)?(reel|reels|p|tv)/([\w-]{1,64})/?$)"));
+    if (host=="instagram.com" || host=="www.instagram.com" || host=="m.instagram.com") {
+        const auto m=insta.match(path);
+        if (!m.hasMatch()) return {};
+        return QUrl("https://www.instagram.com/"+QString(m.captured(1)=="p"?"p":"reel")+"/"+m.captured(2)+"/");
+    }
+    const bool shortUrl=host=="youtu.be" || host=="www.youtu.be";
+    const bool embed=host=="youtube-nocookie.com" || host=="www.youtube-nocookie.com";
+    if (shortUrl || embed || host=="youtube.com" || host=="www.youtube.com" || host=="m.youtube.com" || host=="music.youtube.com") {
+        QString id;
+        if (!shortUrl && !embed && path=="/watch") {
+            auto ids=QUrlQuery(u).allQueryItemValues("v");
+            if (ids.size()!=1 || !yt.match("/"+ids.first()).hasMatch() || ids.first().size()!=11) return {};
+            id=ids.first();
+        } else {
+            const bool bare=path.count('/')==1 || (path.count('/')==2 && path.endsWith('/'));
+            if (shortUrl!=bare || (embed && !path.startsWith("/embed/"))) return {};
+            id=yt.match(path).captured(1);
+        }
+        if(id.isEmpty()) return {};
+        return QUrl("https://www.youtube.com/watch?v="+id);
+    }
     static const QRegularExpression pagina(QStringLiteral(
-        R"(^(?:(?:[\w-]+\.)*youtube\.com/(?:watch\?|shorts/|live/|embed/)|youtu\.be/|(?:[\w-]+\.)*bilibili\.com/(?:video/|bangumi/play/)|b23\.tv/|(?:[\w-]+\.)*xiaohongshu\.com/(?:explore/|discovery/item/|user/profile/)|(?:www\.)?douyin\.com/(?:video|note)/|v\.douyin\.com/|xhslink\.com/).+)"));
+        R"(^(?:(?:[\w-]+\.)*bilibili\.com/(?:video/|bangumi/play/)|b23\.tv/|(?:[\w-]+\.)*xiaohongshu\.com/(?:explore/|discovery/item/|user/profile/)|(?:www\.)?douyin\.com/(?:video|note)/|v\.douyin\.com/|xhslink\.com/).+)"));
     if (!pagina.match(host + path + (u.hasQuery() ? "?" + u.query() : QString())).hasMatch()) return {};
     u.setScheme("https");
     return u;
@@ -30,11 +68,12 @@ void Traer::guardarVideoWeb(const QString &texto, const QString &carpeta)
 {
     const auto u = enlace(texto);
     if (u.isEmpty()) {
-        emit aviso(QStringLiteral("请粘贴抖音、哔哩哔哩、YouTube 或小红书的视频页面链接"), true);
+        emit aviso(QStringLiteral("请粘贴抖音、哔哩哔哩、YouTube、Instagram 或小红书的视频页面链接"), true);
         return;
     }
     const auto site = u.host().contains("bilibili") || u.host()=="b23.tv" ? QStringLiteral("哔哩哔哩")
                     : u.host().contains("douyin") ? QStringLiteral("抖音")
+                    : u.host()=="www.instagram.com" ? QStringLiteral("Instagram")
                     : u.host().contains("youtu") ? QStringLiteral("YouTube") : QStringLiteral("小红书");
     const auto key = u.path()=="/watch" ? QUrlQuery(u).queryItemValue("v") : u.path().section('/',-1,-1,QString::SectionSkipEmpty);
     const auto title = site + " - " + key.left(64);
@@ -80,6 +119,14 @@ void Traer::reproducirWeb(const QString &texto)
     static QPointer<VideoWeb> active;
     if (official && active && active->openOfficial(url)) return;
     auto *web = new VideoWeb(url, {}, false, official);
+    if (url.host()=="www.instagram.com") {
+        for(int delay:{1800,5500,12000}) QTimer::singleShot(delay,web,[self=QPointer<Traer>(this),web,url]{
+            web->readPage(":/instagram/poster.js",[self,url](QJsonArray a){
+                if(self && a.size()==2 && enlace(a[0].toString())==url)
+                    self->requestSocialCover(self->socialCode(url.toString()),QUrl(a[1].toString()));
+            });
+        });
+    }
     if (official) {
         active = web;
         web->onRestriction=BiliPolicy::monitor(BiliPolicy::Account);
@@ -89,3 +136,4 @@ void Traer::reproducirWeb(const QString &texto)
     QDesktopServices::openUrl(url);
 #endif
 }
+#include "../network/core/Collections.inc"

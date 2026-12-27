@@ -429,7 +429,9 @@ pub fn sincronizar_con(
         }
     };
     let reflejadas: HashSet<String> =
-        lib.folders().con_descendientes(&raiz_carpeta).into_iter().collect();
+        lib.folders().folders.iter()
+            .filter(|f| lib.folders().under_disk_root(&f.id, &raiz_carpeta))
+            .map(|f| f.id.clone()).collect();
 
     let prefijo = format!(
         "{}{}",
@@ -757,6 +759,34 @@ mod tests {
         // El disco, intacto.
         assert!(disco.join("a.png").is_file());
         assert!(disco.join("tomas/b.png").is_file());
+    }
+
+    #[test]
+    fn linked_move_keeps_disk_parent_and_direct_items() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("linked.grimorio");
+        let mut lib = Library::create(&path,"test").unwrap();
+        let disk = dir.path().join("disk");
+        png(&disk.join("a/b/one.png"),10,16);
+        png(&disk.join("c/d/direct.png"),20,16);
+        let watch = anadir_enlazada(&mut lib, disk.to_str().unwrap(), None).unwrap();
+        pasada(&mut lib,&watch);
+        let find = |name: &str| lib.folders().folders.iter().find(|f| f.name==name).unwrap().id.clone();
+        let (a,b,d) = (find("a"),find("b"),find("d"));
+        lib.move_folder(&b,Some(&d),None).unwrap();
+        lib.rename_folder(&b,"显示名").unwrap();
+        drop(lib);
+        let mut lib = Library::open(&path).unwrap();
+        png(&disk.join("a/b/two.png"),30,16);
+        png(&disk.join("c/d/b/other.png"),40,16);
+        pasada(&mut lib,&watch);
+        assert_eq!(lib.folders().get(&b).unwrap().parent.as_ref(),Some(&d));
+        assert_eq!(lib.index().items_in_folders(&[b.clone()]).unwrap().len(),2);
+        assert_eq!(lib.index().items_in_folders(&[d.clone()]).unwrap().len(),1);
+        assert!(lib.folders().hijas(Some(&a)).is_empty());
+        assert!(disk.join("a/b/one.png").exists());
+        lib.move_folder(&b,Some(&a),None).unwrap();
+        assert_eq!(lib.folders().get(&b).unwrap().disk_parent,None);
     }
 
     #[test]

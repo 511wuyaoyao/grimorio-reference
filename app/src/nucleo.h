@@ -119,6 +119,7 @@ public:
     bool folderLoading() const { return m_viewTicket != 0; }
     int pendingEdits() const { return m_edits.size(); }
     Q_INVOKABLE void consultar(const QVariantMap &q, const QString &filtro = QString());
+    Q_INVOKABLE void crearProyecto(const QString &nombre);
     Q_INVOKABLE void crearIndice(const QString &nombre);
     Q_INVOKABLE void crearCarpeta(const QString &nombre, const QString &padre = QString());
     Q_INVOKABLE void guardarBusqueda(const QString &nombre, const QString &consulta);
@@ -249,6 +250,7 @@ public:
         }
         return false;
     }
+    quint64 socialCommand(const QJsonObject &obj) { return mandar(obj); }
     void indexVideo(const QString &folder, const QString &source, const QString &title, const QString &html) {
         mandar({{"cmd","index_video"},{"folder",folder},{"source",source},{"title",title},{"html",html}});
     }
@@ -267,6 +269,8 @@ public:
         return mandar({{"cmd","mcp"},{"tool",tool},{"args",args}});
     }
 signals:
+    void collectionReview(quint64 ticket,QJsonObject review);
+    void collectionPlan(QJsonObject plan);
     void folderLoadingChanged();
     void pendingEditsChanged();
     void editFinished(bool ok, const QString &message);

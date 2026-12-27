@@ -107,6 +107,7 @@ QString limpiarNombre(const QString &n)
 Traer::Traer(Nucleo *nucleo, QObject *padre)
     : QObject(padre), m_nucleo(nucleo), m_red(new QNetworkAccessManager(this))
 {
+    connect(nucleo,&Nucleo::collectionPlan,this,&Traer::moveCollection);
 }
 
 QString Traer::dirTemporal() const
@@ -194,7 +195,7 @@ void Traer::pegar(const QString &carpeta)
                 return;
             }
         }
-        if (links.isEmpty()) emit aviso(QStringLiteral("请复制 B 站、抖音、YouTube 或小红书链接，或复制库内素材"), true);
+        if (links.isEmpty()) emit aviso(QStringLiteral("请复制 B 站、抖音、YouTube、Instagram 或小红书链接，或复制库内素材"), true);
         for (const auto &value : links) guardarVideoWeb(value, carpeta);
         return;
     }

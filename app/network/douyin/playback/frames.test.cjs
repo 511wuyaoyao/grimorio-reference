@@ -1,6 +1,7 @@
 const assert=require("node:assert/strict")
 const vm=require("node:vm")
 const source=require("node:fs").readFileSync(__dirname+"/media.js","utf8")
+    .replace("/*GRIM_AUDIO*/",require("node:fs").readFileSync(__dirname+"/../../core/webAudio.js","utf8"))
 const id="7000000000000000003"
 const listeners={},events={},messages=[]
 let tick,copies=0
@@ -11,9 +12,17 @@ const video={
     addEventListener(name,fn){(events[name]??=[]).push(fn)},
     requestVideoFrameCallback(fn){tick=fn}
 }
-const page={URL,location:{origin:"https://www.douyin.com",pathname:"/video/"+id},
+let processor,connected=false
+const page={URL,AudioContext:class {
+    state="running"
+    createScriptProcessor(){return processor={connect(){},disconnect(){}}}
+    createMediaElementSource(){return {connect(){connected=true}}}
+},location:{origin:"https://www.douyin.com",pathname:"/video/"+id},
     document:{body:{innerText:""},querySelectorAll:()=>[video]},
-    chrome:{webview:{addEventListener:(name,fn)=>listeners[name]=fn,postMessage:m=>messages.push(m)}},
+    chrome:{webview:{addEventListener:(name,fn)=>{
+        const prev=listeners[name]
+        listeners[name]=prev?event=>{prev(event);fn(event)}:fn
+    },postMessage:m=>messages.push(m)}},
     VideoFrame:class{
         format="NV12";visibleRect={width:1920,height:1064};colorSpace={matrix:"bt709"}
         allocationSize(){return 3064320}
@@ -28,7 +37,30 @@ async function test(){
     video.mediaKeys=null
     video.paused=false
     assert.equal(run({id})[0],"frames")
-    listeners.sharedbufferreceived({additionalData:{dyFrames:id},getBuffer:()=>new ArrayBuffer(3064320)})
+    const bytes=new ArrayBuffer(3064320+8*4096+32)
+    listeners.sharedbufferreceived({additionalData:{dyFrames:id,pcmOffset:3064320},getBuffer:()=>bytes})
+    assert.ok(connected)
+    video.paused=false
+    const event={inputBuffer:{getChannelData:c=>new Float32Array(1024).fill(c?-0.5:0.25)}}
+    processor.onaudioprocess(event)
+    assert.equal(messages.pop().pcm,0)
+    assert.deepEqual([...new Int16Array(bytes,3064320,2)],[8192,-16384])
+    for(let i=1;i<8;i++){
+        processor.onaudioprocess(event)
+        assert.equal(messages.pop().seq,i)
+    }
+    // Playback must continue even if the host never acknowledges audio.
+    const tags=new Uint32Array(bytes,3064320+8*4096,8)
+    for(let i=8;i<6000;i++){
+        processor.onaudioprocess(event)
+        const block=messages.pop()
+        assert.equal(block.seq,i)
+        assert.equal(tags[block.pcm],i+1)
+    }
+    video.muted=true
+    processor.onaudioprocess(event)
+    assert.equal(messages.length,0)
+    video.muted=false
     await new Promise(resolve=>setImmediate(resolve))
     assert.equal(messages[0].format,"NV12")
     tick();tick()

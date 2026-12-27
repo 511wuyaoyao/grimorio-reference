@@ -8,9 +8,7 @@
 // Aquí puede desbordar el panel, que es lo que un menú tiene que poder hacer.
 //
 // Crear y renombrar son la misma pantalla con otro rótulo: las dos piden un
-// nombre y ninguna necesita más. Borrar no pregunta, porque se deshace como
-// todo lo demás; lo que no se deshace es lo único que pregunta en este
-// programa, y eso es vaciar la papelera.
+// nombre y ninguna necesita más. Ventana confirma el borrado de carpetas.
 import QtQuick
 import "consulta.js" as Consulta
 
@@ -24,7 +22,8 @@ Item {
     property string nombreCarpeta: ""
     readonly property string provider: dinamica || !idCarpeta ? "" :
         biliSync.folders[idCarpeta]?.remote ? "bilibili" :
-        nucleo.douyinFolders[idCarpeta]?.remote ? "douyin" : ""
+        nucleo.douyinFolders[idCarpeta]?.remote ? "douyin" :
+        ["youtube","instagram"].includes(ventana.folderLookup[idCarpeta]?.source) ? ventana.folderLookup[idCarpeta].source : ""
     /// "acciones" mientras se elige qué hacer, "nueva" o "renombrar" cuando ya
     /// se está escribiendo el nombre, "color" mientras se elige su color.
     property string modo: "acciones"
@@ -224,7 +223,7 @@ Item {
                        ? [{ "clave": "renombrar", "texto": qsTr("renombrar") },
                           { "clave": "borrar", "texto": qsTr("borrar") }]
                        : (ventana.folderLookup[menu.idCarpeta]?.indice && !nucleo.carpetas.some(c => c.padre === menu.idCarpeta)
-                          ? [{clave:"pasteVideo",texto:"粘贴视频链接到此索引"}]
+                          ? [{clave:"pasteVideo",texto:ventana.folderLookup[menu.idCarpeta]?.source === "project" ? "粘贴视频链接到此项目" : "粘贴视频链接到此索引"}]
                           : menu.provider ? [{clave:"refresh",texto:"立即更新此收藏夹"}] : []).concat([
                           { "clave": "renombrar", "texto": menu.provider ? qsTr("renombrar") : "重命名文件夹…    F2" },
                           { "clave": "nueva", "texto": qsTr("+ carpeta dentro") },
@@ -232,7 +231,7 @@ Item {
                           nucleo.vigiladaDe(menu.idCarpeta).length > 0
                           ? { "clave": "novigilar", "texto": qsTr("desvincular %1").arg(nucleo.vigiladaDe(menu.idCarpeta)) }
                           : { "clave": "vigilar", "texto": qsTr("vincular una carpeta del disco…") },
-                          { "clave": "borrar", "texto": qsTr("borrar") }])
+                          { "clave": "borrar", "texto": ventana.folderDeleteLabel(menu.idCarpeta) + "    Backspace" }])
 
                 delegate: Rectangle {
                     id: opcion
@@ -284,6 +283,7 @@ Item {
                                 menu.cerrar()
                                 if (source === "bilibili") biliSync.refreshFolder(folder)
                                 else if (source === "douyin") nucleo.refreshDouyinFolder(folder)
+                                else traer.openCollection(source,folder)
                                 return
                             }
                             if (clave === "borrar" && menu.dinamica) {
@@ -294,13 +294,9 @@ Item {
                                 return
                             }
                             if (clave === "borrar") {
-                                nucleo.borrarCarpeta(menu.idCarpeta)
-                                // La vista puede estar enseñando justo esa
-                                // carpeta: hay que sacarla de ahí o se queda
-                                // mirando algo que ya no existe.
-                                if (ventana.carpetaActual === menu.idCarpeta)
-                                    ventana.irACarpeta("")
+                                const target = menu.idCarpeta
                                 menu.cerrar()
+                                ventana.askFolderDelete(target)
                                 return
                             }
                             if (clave === "vigilar") {

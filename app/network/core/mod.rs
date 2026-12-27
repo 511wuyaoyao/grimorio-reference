@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap as Map, BTreeSet as Set};
 
 pub mod index_links;
+pub mod collections;
 
 pub struct Provider {
     pub key: &'static str,
@@ -12,7 +13,7 @@ pub struct Provider {
     pub accepts: fn(&str, Option<&str>) -> bool,
     pub record: Option<fn(&Library, &[String], &[String], &crate::Aviso)>,
 }
-pub const SOURCES: &[Provider] = &[crate::bili::PROVIDER, crate::douyin::PROVIDER];
+pub const SOURCES: &[Provider] = &[crate::bili::PROVIDER, crate::douyin::PROVIDER, collections::YT, collections::IG];
 
 pub fn owners(lib: &Library) -> Result<Map<String, &'static Provider>> {
     let mut out = Map::new();

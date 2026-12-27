@@ -51,8 +51,8 @@ pub fn plan(lib: &Library, tool: &str, raw: &Value) -> Result<(Value, Option<Com
         "list_folders" => {
             let counts = lib.index().folder_counts()?;
             let list:Vec<_>=tree.folders.iter().filter(|f| !excluded.contains(&f.id)).map(|f|{
-                let kind=if f.index_only {"index"} else if prefs.contains_key(&f.id) {network.get(&f.id).map_or("network_group",|p|p.key)}
-                    else if network.contains_key(&f.id) {"network_group"} else {"local"};
+                let kind=if f.project {"project"} else if f.index_only {"index"} else if prefs.contains_key(&f.id) {network.get(&f.id).map_or("network_group",|p|p.key)}
+                    else if let Some(p)=network.get(&f.id) {if p.record.is_none() {p.key} else {"network_group"}} else {"local"};
                 json!({"id":f.id,"name":f.name,"parent":f.parent,"kind":kind,"path":tree.ruta(&f.id),"color":f.color,"position":f.pos,"hidden":prefs.get(&f.id).is_some_and(|p|p.0),"sync_disabled":prefs.get(&f.id).is_some_and(|p|p.1),"direct_count":counts.get(&f.id).copied().unwrap_or_default()})
             }).collect();
             json!({"folders":list})
@@ -91,7 +91,7 @@ pub fn plan(lib: &Library, tool: &str, raw: &Value) -> Result<(Value, Option<Com
             };
             json!({"items":list,"next":next})
         }
-        "create_index" | "create_folder" | "rename_folder" | "move_folder" | "delete_folder" | "set_folder_color" => {
+        "create_index" | "create_project" | "create_folder" | "rename_folder" | "move_folder" | "delete_folder" | "set_folder_color" => {
             if (tool == "move_folder" && raw.get("target").is_none())
                 || (tool == "set_folder_color" && raw.get("color").is_none()) {
                 return Err(invalid("缺少目标或颜色参数"));
@@ -129,7 +129,7 @@ pub fn plan(lib: &Library, tool: &str, raw: &Value) -> Result<(Value, Option<Com
                     ));
                 }
             } else if !tree.is_index(&a.target) {
-                return Err(invalid("引用操作只允许索引文件夹"));
+                return Err(invalid("引用操作只允许索引或项目文件夹"));
             }
             let mut check = lib
                 .index()

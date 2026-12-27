@@ -35,6 +35,7 @@ Rectangle {
     signal alternarPlegado()
     /// El «+» de la fila: crear una carpeta dentro de esta.
     signal nuevaDentro()
+    signal folderDroppedInside(string targetId)
 
     /// A qué altura de la fila está lo que se arrastra, para elegir banda.
     property real alturaEncima: 0
@@ -304,7 +305,10 @@ Rectangle {
             const arrastrada = ventana.arrastreCarpeta
             if (arrastrada.length > 0) {
                 if (!fila.puedeIr(arrastrada, bajo)) return
-                if (donde === 0) nucleo.moverCarpeta(arrastrada, bajo)
+                if (donde === 0) {
+                    nucleo.moverCarpeta(arrastrada, bajo)
+                    fila.folderDroppedInside(bajo)
+                }
                 else if (donde === -1) nucleo.moverCarpeta(arrastrada, bajo, fila.idCarpeta)
                 else nucleo.moverCarpeta(arrastrada, bajo,
                                          ventana.hermanaSiguiente(fila.idCarpeta))

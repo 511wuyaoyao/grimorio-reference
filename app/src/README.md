@@ -13,3 +13,11 @@ VideoWeb 为官方播放复用登录环境与独立控制器。关闭后空白�
 B 站官方播放与抖音共用 network/core/WebFrames.h 传递画面。B 站网页在查看器打开期间负责播放，画面和操作使用 Grimorio 原生查看器。
 
 索引间拖拽移动引用，保留原素材和其他索引。来源拖入索引只添加引用。同平台已绑定收藏夹之间的移动按原有队列同步，索引间移动不写回网站。
+
+video_web.cpp 规范化 YouTube 与 Instagram 作品链接。network/core/Collections.inc 复用 VideoWeb 显示官网、读取列表和核对移动。网页账户保存在本机 WebView2 配置中，Instagram 最近使用的列表路径写入本机 QSettings，素材库不保存网页会话。
+侧栏登录按钮通过 loginCollection 打开平台登录页，读取列表按钮直接打开列表入口。两个入口复用 WebView2 登录会话和读取工具栏。
+Windows 官方网页帧播放的音频路由由 Grimorio 主进程承接，跟随 Windows 为应用指定的输出设备。
+
+Nucleo::crearProyecto 发送 crear_proyecto。项目行的 source 为 project，indice 为真，沿用索引的粘贴、卡片和移除引用流程。
+
+main.cpp 在首次读取 QSettings 前应用非空 GRIM_TEST_SETTINGS，包含不带 --bench 的 Qt 界面测试。测试时另传 --lib 指向临时库。Bibliotecas::olvidar 只移除非当前库的最近记录。

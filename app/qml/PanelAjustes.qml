@@ -67,6 +67,10 @@ Item {
           lema: "账号、播放与收藏夹" },
         { clave: "douyin", texto: "抖音", icono: "video",
           lema: "网页收录、播放与收藏夹" },
+        { clave: "youtube", texto: "YouTube", icono: "video",
+          lema: "账号与播放列表" },
+        { clave: "instagram", texto: "Instagram", icono: "video",
+          lema: "账号与收藏集" },
         { clave: "versiones", texto: qsTr("versiones"), icono: "importar",
           lema: qsTr("cuándo te avisa Grimorio de que hay una nueva") },
         { clave: "acerca", texto: qsTr("acerca de"), icono: "info", lema: "" }
@@ -617,7 +621,7 @@ Item {
                 }
 
                 Repeater {
-                    model: panel.paginas.filter(p => (p.clave !== "bilibili" && p.clave !== "douyin") || Qt.platform.os === "windows")
+                    model: panel.paginas.filter(p => !["bilibili","douyin","youtube","instagram"].includes(p.clave) || Qt.platform.os === "windows")
                     delegate: Entrada {}
                 }
             }
@@ -727,6 +731,43 @@ Item {
                     visible: active
                     sourceComponent: DouyinSettings {
                         onManageFolders: { panel.cerrar(); ventana.abrirVinculos() }
+                    }
+                }
+
+                Grupo {
+                    id: webLists
+                    visible: Qt.platform.os === "windows" && (panel.pagina === "youtube" || panel.pagina === "instagram")
+                    readonly property bool yt: panel.pagina === "youtube"
+                    readonly property string site: yt ? "YouTube" : "Instagram"
+                    titulo: webLists.site
+                    Fila {
+                        titulo: webLists.site + " 账号"
+                        detalle: "在官方网页中登录。登录状态保存在本机。"
+                        Boton {
+                            objectName: "login-" + panel.pagina
+                            centrado: false
+                            activo: true
+                            texto: "登录 " + webLists.site
+                            onPulsado: traer.loginCollection(panel.pagina)
+                        }
+                    }
+                    Fila {
+                        titulo: webLists.yt ? "播放列表" : "收藏集"
+                        detalle: webLists.yt ? "打开播放列表，点击网页顶部的「读取已加载作品」。" : "进入个人主页的「已保存」，打开收藏集，再点击「读取已加载作品」。"
+                        Boton {
+                            centrado: false
+                            texto: webLists.yt ? "读取播放列表" : "读取收藏集"
+                            onPulsado: traer.openCollection(panel.pagina, "")
+                        }
+                    }
+                    Fila {
+                        titulo: "关联文件夹"
+                        detalle: "查看已关联的素材来源。"
+                        Boton {
+                            centrado: false
+                            texto: "管理关联文件夹"
+                            onPulsado: { panel.cerrar(); ventana.abrirVinculos() }
+                        }
                     }
                 }
 

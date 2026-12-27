@@ -27,6 +27,9 @@ pub struct Folder {
     /// Original path component under a linked root, independent of its display label.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disk_name: Option<String>,
+    /// Original linked parent when the visual hierarchy has been rearranged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disk_parent: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent: Option<String>,
     /// Color de la pestaña en la barra lateral, en "#rrggbb". Lo elige quien usa
@@ -39,6 +42,9 @@ pub struct Folder {
     /// A collection of references to existing library items, never an import destination.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub index_only: bool,
+    /// Project boards share index membership rules but form a separate tree.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub project: bool,
 }
 
 impl Folder {
@@ -50,7 +56,9 @@ impl Folder {
             color: None,
             pos: 0,
             disk_name: None,
+            disk_parent: None,
             index_only: false,
+            project: false,
         }
     }
 }
@@ -109,6 +117,20 @@ impl Folders {
 
     pub fn get(&self, id: &str) -> Option<&Folder> {
         self.folders.iter().find(|f| f.id == id)
+    }
+
+    pub(crate) fn under_disk_root(&self, id: &str, root: &str) -> bool {
+        let mut current = self.get(id);
+        for _ in 0..=self.folders.len() {
+            let Some(f) = current else { break };
+            if f.id == root { return true; }
+            current = f.disk_parent.as_ref().or(f.parent.as_ref()).and_then(|p| self.get(p));
+        }
+        false
+    }
+
+    pub fn is_project(&self, id: &str) -> bool {
+        self.get(id).is_some_and(|folder| folder.project)
     }
 
     pub fn is_index(&self, id: &str) -> bool {
@@ -198,6 +220,7 @@ impl Folders {
             }
         }
         let mut f = Folder::nueva(name, parent);
+        f.project = parent.is_some_and(|id| self.is_project(id));
         f.index_only = parent.is_some_and(|id| self.is_index(id));
         f.pos = self.hijas(parent).last().map(|u| u.pos + 10).unwrap_or(0);
         let id = f.id.clone();
@@ -465,7 +488,9 @@ mod tests {
             color: None,
             pos: 0,
             disk_name: None,
+            disk_parent: None,
             index_only: false,
+            project: false,
         });
         f.folders.push(Folder {
             id: "B".into(),
@@ -474,7 +499,9 @@ mod tests {
             color: None,
             pos: 0,
             disk_name: None,
+            disk_parent: None,
             index_only: false,
+            project: false,
         });
         assert_eq!(f.con_descendientes("A").len(), 2);
         assert!(f.seria_ciclo("A", Some("B")));

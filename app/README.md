@@ -894,3 +894,7 @@ B 站官方播放与抖音共用 network/core/WebFrames.h 传递画面。B 站�
 [桌面命令桥](puente/README.md) 处理素材归属与索引引用。
 
 Windows 安装包关闭 GRIMORIO_DEV_PATHS，避免把开发目录写进程序。演示截图和 GIF 使用独立库。详见[发布说明](../docs/REFERENCE.md#发布-windows-安装包)。
+
+Windows 的「关联文件夹」还提供 [YouTube 播放列表](network/youtube/README.md) 和 [Instagram 收藏集](network/instagram/README.md)。可向索引粘贴作品链接，双击在内嵌网页播放。列表按网页已加载内容增量读取，移动时需在网站保存菜单中核对。
+
+第二侧栏分为「索引」与「项目」。前者按主题长期积累，后者为一次具体创作收集参考。切到对应页签点 + 新建，打开末级目录后可粘贴视频链接。两类都只保存素材引用，引用共享原卡片的显示名和封面。详见 [界面](qml/README.md)、[桌面桥](puente/README.md)、[核心库](../crates/grimorio-core/README.md) 和 [MCP](mcp/README.md)。

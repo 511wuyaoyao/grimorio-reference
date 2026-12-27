@@ -16,6 +16,8 @@
 //                                 La URL queda como origen.
 #pragma once
 #include <QImage>
+#include <QJsonObject>
+#include <QHash>
 #include <QList>
 #include <QObject>
 #include <QString>
@@ -43,6 +45,13 @@ public:
     /// Descarga una URL y la importa con ella como origen.
     Q_INVOKABLE bool esVideoWeb(const QString &texto) const;
     Q_INVOKABLE void guardarVideoWeb(const QString &texto, const QString &carpeta);
+    Q_INVOKABLE void loginCollection(const QString &platform) { showCollection(platform,{},true); }
+    void showCollection(const QString &platform,const QString &folder,bool login);
+    Q_INVOKABLE void openCollection(const QString &platform,const QString &folder=QString());
+    Q_INVOKABLE QString socialCode(const QString &text) const;
+    Q_INVOKABLE QUrl socialCover(const QString &code);
+    void requestSocialCover(const QString &code,const QUrl &image);
+    void moveCollection(QJsonObject plan);
     Q_INVOKABLE void reproducirWeb(const QString &texto);
     Q_INVOKABLE void descargar(const QUrl &url, const QString &carpeta);
     /// Pregunta qué archivos importar (diálogo del escritorio) y los importa.
@@ -64,6 +73,7 @@ public:
                       const QString &etiqueta = QString());
 
 signals:
+    void socialCoverReady(const QString &code);
     /// Lo que pidió saber cómo acababa (`etiqueta`) no llegó a importarse.
     void falloTraer(const QString &etiqueta, const QString &mensaje);
     /// Quien usa Grimorio trajo algo de la web a mano (pegó o soltó una
@@ -92,6 +102,7 @@ private:
     /// Un error: a la barra de estado y, si alguien espera, a quien espera.
     void mal(const QString &etiqueta, const QString &mensaje);
 
+    QHash<QString,qint64> m_socialRequests;
     Nucleo *m_nucleo;
     QNetworkAccessManager *m_red;
 };

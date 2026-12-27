@@ -34,6 +34,11 @@ pub enum Comando {
     },
     /// Vuelve a mandar el árbol de carpetas con sus conteos.
     Carpetas,
+    ReviewCollection {platform:String,key:String,links:Vec<String>},
+    DetachCollection {platform:String,key:String,folder:String,ids:Vec<String>},
+    PlanCollection { id:String, from:String, to:String },
+    CommitCollection { proof:serde_json::Value },
+    ReadCollection { platform:String, key:String, name:String, links:Vec<String> },
     IndexVideo { folder:String, source:String, title:String, html:String },
     Bili { snapshot: crate::bili::Snapshot },
     BiliCatalog,
@@ -49,6 +54,7 @@ pub enum Comando {
         ids: Vec<String>,
     },
     CrearIndice { nombre: String },
+    CrearProyecto { nombre: String },
     CrearCarpeta {
         nombre: String,
         #[serde(default)]
@@ -464,15 +470,15 @@ pub(crate) fn require_leaf(lib: &Library, id: &str) -> Result<()> {
 }
 
 pub(crate) fn require_group_target(lib: &Library, id: &str) -> Result<()> {
-    // The sidebar exposes existing references through the virtual direct-items row.
-    if lib.folders().is_index(id) {
+    // All local and reference trees expose direct members through 本层素材.
+    if !crate::network::owners(lib)?.contains_key(id) {
         return Ok(());
     }
     let occupied: bool = lib.index().conn.query_row(
         "SELECT EXISTS(SELECT 1 FROM item_folders f JOIN items i ON i.id=f.item_id WHERE f.folder_id=?1 AND i.trashed=0)",
         [id], |row| row.get(0))?;
     if occupied {
-        return Err(Error::Invalid("请先移走本层素材，再添加子文件夹".into()));
+        return Err(Error::Invalid("该网络收藏夹已有素材，不能作为分组目录".into()));
     }
     Ok(())
 }
@@ -566,6 +572,35 @@ pub fn ejecutar(
                 t("项未能处理", "could not be processed")
             ));
         }
+        Comando::ReviewCollection {platform,key,links}=>{
+            let review=crate::network::collections::review(lib,platform,key,links)?;
+            aviso.manda(&serde_json::to_vec(&serde_json::json!({"tipo":"collection_review","cmd":id_cmd,"review":review})).unwrap());
+            eventos::hecho(aviso,id_cmd,"已核对列表".into());
+        }
+        Comando::DetachCollection {platform,key,folder,ids}=>{
+            let result=crate::network::collections::detach(lib,platform,key,folder,ids);
+            eventos::carpetas(aviso,lib);
+            republicar(lib,consulta_actual(vista),id_cmd,aviso,vista)?;
+            result?;
+            eventos::hecho(aviso,id_cmd,"已解除所选本地列表关联，保留作品和索引".into());
+        }
+        Comando::PlanCollection {id,from,to}=>{
+            let plan=crate::network::collections::plan(lib,id,from,to)?;
+            aviso.manda(&serde_json::to_vec(&serde_json::json!({"tipo":"collection_plan","plan":plan})).unwrap());
+            eventos::hecho(aviso,id_cmd,"请在网页中核对收藏变更".into());
+        }
+        Comando::CommitCollection {proof}=>{
+            crate::network::collections::commit(lib,proof)?;
+            eventos::carpetas(aviso,lib);
+            republicar(lib,consulta_actual(vista),id_cmd,aviso,vista)?;
+            eventos::hecho(aviso,id_cmd,"已根据网页选择更新本地列表".into());
+        }
+        Comando::ReadCollection { platform, key, name, links } => {
+            let result=crate::network::collections::merge(lib,platform,key,name,links);
+            eventos::carpetas(aviso,lib);
+            republicar(lib,consulta_actual(vista),id_cmd,aviso,vista)?;
+            eventos::hecho(aviso,id_cmd,format!("读取 {} 条，新增 {} 条引用",links.len(),result?));
+        }
         Comando::IndexVideo { folder, source, title, html } => {
             use crate::network::index_links::{prepare, Addition};
             match prepare(lib, folder, source, title, html)? {
@@ -644,6 +679,12 @@ pub fn ejecutar(
         }
         Comando::Carpetas => eventos::carpetas(aviso, lib),
 
+        Comando::CrearProyecto { nombre } => {
+            let id = lib.create_project_folder(nombre)?;
+            eventos::carpetas(aviso, lib);
+            eventos::registro(aviso, lib);
+            eventos::hecho_con_id(aviso, id_cmd, "已创建项目文件夹".to_string(), id);
+        }
         Comando::CrearIndice { nombre } => {
             let id = lib.create_index_folder(nombre)?;
             eventos::carpetas(aviso, lib);
@@ -652,6 +693,9 @@ pub fn ejecutar(
         }
         Comando::CrearCarpeta { nombre, padre } => {
             if let Some(parent)=padre {
+                if crate::network::owners(lib)?.get(parent).is_some_and(|p|p.record.is_none()) {
+                    return Err(Error::Invalid("网络列表不支持子文件夹".into()));
+                }
                 if crate::network::owners(lib)?.get(parent).is_some_and(|p|p.key=="douyin") {
                     return Err(Error::Invalid("请在抖音创建收藏夹后同步".into()));
                 }
@@ -741,6 +785,7 @@ pub fn ejecutar(
                     require_group_target(lib, target)?;
                 }
             }
+            if network.get(id).is_some_and(|p|p.record.is_none()) && padre.is_some() {return Err(Error::Invalid("不可嵌套网络列表".into()));}
             if network.get(id).is_some_and(|p|p.key=="douyin") {return Err(Error::Invalid("抖音目录层级由网站管理".into()));}
             if network.get(id).map(|p|p.key) != padre.as_ref().and_then(|id|network.get(id)).map(|p|p.key) &&
                 !(padre.is_none() && network.contains_key(id) && lib.folders().get(id).is_some_and(|f| f.parent.is_none())) {
@@ -781,7 +826,8 @@ pub fn ejecutar(
             // Only transfer a reference between two distinct indexes. A source
             // membership (including a network favorite) must always survive.
             let move_index = reference && anadir.len() == 1 && quitar.len() == 1
-                && anadir[0] != quitar[0] && lib.folders().is_index(&quitar[0]);
+                && anadir[0] != quitar[0] && lib.folders().is_index(&quitar[0])
+                && lib.folders().is_project(&anadir[0]) == lib.folders().is_project(&quitar[0]);
             let quitar: &[String] = if reference && !move_index { &[] } else { quitar };
             // Las carpetas que no existan se descartan aquí y no dentro del
             // lote: comprobarlo una vez en vez de diez mil, y así el cierre no

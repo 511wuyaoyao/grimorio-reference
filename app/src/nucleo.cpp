@@ -99,6 +99,8 @@ void Nucleo::procesar(const QJsonObject &ev)
         m_douyinStatus=ev["mensaje"].toString();
         emit douyinChanged();
     }
+    if (tipo == "collection_review") { emit collectionReview(ticket,ev["review"].toObject()); return; }
+    if (tipo == "collection_plan") { emit collectionPlan(ev["plan"].toObject()); return; }
     if (tipo == "bili_queue") emit cambioParaBili(ev);
     if (tipo == "mcp" || tipo == "error" || tipo == "hecho") emit mcpEvent(ev);
 
@@ -304,7 +306,7 @@ quint64 Nucleo::mandar(const QJsonObject &o)
                                   uint32_t(bytes.size()));
     if (ticket && (cmd == "carpetas_de_elementos" || cmd == "crear_carpeta" || cmd == "renombrar_carpeta" || cmd == "importar"))
         m_folderChanges.insert(ticket,o);
-    if (cmd=="carpetas_de_elementos" || cmd=="mover_carpeta" || cmd=="crear_indice" || cmd=="crear_carpeta") {
+    if (cmd=="carpetas_de_elementos" || cmd=="mover_carpeta" || cmd=="crear_proyecto" || cmd=="crear_indice" || cmd=="crear_carpeta") {
         if (ticket) {
             m_edits.insert(ticket,cmd);
             emit pendingEditsChanged();
@@ -388,6 +390,11 @@ void Nucleo::quitarCopiasExactas()
     mandar({ { QStringLiteral("cmd"), QStringLiteral("quitar_copias_exactas") } });
 }
 
+void Nucleo::crearProyecto(const QString &nombre)
+{
+    mandar({{"cmd","crear_proyecto"},{"nombre",nombre}});
+}
+
 void Nucleo::crearIndice(const QString &nombre)
 {
     mandar({{"cmd","crear_indice"},{"nombre",nombre}});
@@ -469,6 +476,14 @@ void Nucleo::moverEntreCarpetas(const QStringList &ids, const QString &de, const
         const auto id = folder.value("id").toString();
         fromIndex |= id == de;
         toIndex |= id == a;
+    }
+    for (const auto &row:m_carpetas) {
+        const auto f=row.toMap();
+        const auto platform=f.value("source").toString();
+        if (f.value("id").toString()!=a || (platform!="youtube" && platform!="instagram")) continue;
+        if (ids.size()!=1) { emit aviso(QStringLiteral("请每次移动一条作品，逐条核对网站变更"),true); return; }
+        mandar({{"cmd","plan_collection"},{"id",ids.first()},{"from",de},{"to",a}});
+        return;
     }
     if (toIndex && !fromIndex) return moverAcarpeta(ids,a);
     if (!de.isEmpty()) o[QStringLiteral("quitar")] = deLista({ de });

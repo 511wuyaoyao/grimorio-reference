@@ -803,18 +803,24 @@ impl Library {
     }
 
     pub fn create_folder(&mut self, name: &str, parent: Option<&str>) -> Result<String> {
-        self.create_typed_folder(name, parent, false)
+        self.create_typed_folder(name, parent, false, false)
     }
 
     pub fn create_index_folder(&mut self, name: &str) -> Result<String> {
-        self.create_typed_folder(name, None, true)
+        self.create_typed_folder(name, None, true, false)
     }
 
-    fn create_typed_folder(&mut self, name: &str, parent: Option<&str>, index: bool) -> Result<String> {
+    pub fn create_project_folder(&mut self, name: &str) -> Result<String> {
+        self.create_typed_folder(name, None, true, true)
+    }
+
+    fn create_typed_folder(&mut self, name: &str, parent: Option<&str>, index: bool, project: bool) -> Result<String> {
         let antes = self.folders.clone();
         let id = self.folders.crear(name, parent)?;
         if index {
-            self.folders.folders.iter_mut().find(|f| f.id == id).unwrap().index_only = true;
+            let folder = self.folders.folders.iter_mut().find(|f| f.id == id).unwrap();
+            folder.index_only = true;
+            folder.project = project;
         }
         self.commit_folders()?;
         let titulo = if idioma::chino() {
@@ -842,7 +848,10 @@ impl Library {
         reutilizar: bool,
     ) -> Result<String> {
         if reutilizar {
-            if let Some(f) = self.folders.hijas(parent).into_iter().find(|f| f.disk_name.as_deref().unwrap_or(&f.name) == name.trim()) {
+            if let Some(f) = self.folders.folders.iter().find(|f| {
+                f.disk_parent.as_deref().or(f.parent.as_deref()) == parent
+                    && f.disk_name.as_deref().unwrap_or(&f.name) == name.trim()
+            }) {
                 return Ok(f.id.clone());
             }
         }
@@ -855,10 +864,10 @@ impl Library {
         let antes = self.folders.clone();
         let mut updated = antes.clone();
         updated.renombrar(id, name)?;
-        if let Some(old) = antes.get(id).filter(|f| !f.index_only && f.parent.is_some()) {
+        if let Some(old) = antes.get(id).filter(|f| !f.index_only && (f.parent.is_some() || f.disk_parent.is_some())) {
             let linked = crate::vigiladas::cargar(self.root())?.iter().any(|v| {
                 v.enlazada && v.carpeta.as_ref().is_some_and(|root| {
-                    antes.seria_ciclo(root, old.parent.as_deref())
+                    root != id && antes.under_disk_root(id, root)
                 })
             });
             if linked {
@@ -905,10 +914,23 @@ impl Library {
         before: Option<&str>,
     ) -> Result<()> {
         let antes = self.folders.clone();
-        if parent.is_some_and(|p| self.folders.is_index(p) != self.folders.is_index(id)) {
-            return Err(Error::Invalid("索引文件夹只能与其他索引文件夹组成层级".into()));
+        if parent.is_some_and(|p| self.folders.is_index(p) != self.folders.is_index(id)
+            || self.folders.is_project(p) != self.folders.is_project(id)) {
+            return Err(Error::Invalid("本地、索引和项目文件夹只能在各自类别内移动".into()));
         }
+        let disk_parent = if let Some(old) = antes.get(id).filter(|f| !f.index_only && f.parent.as_deref() != parent) {
+            let original = old.disk_parent.as_ref().or(old.parent.as_ref());
+            let linked = original.is_some() && crate::vigiladas::cargar(self.root())?.iter().any(|v| {
+                v.enlazada && v.carpeta.as_ref().is_some_and(|root| root != id && antes.under_disk_root(id, root))
+            });
+            linked.then(|| original.cloned().filter(|p| Some(p.as_str()) != parent))
+        } else { None };
         self.folders.recolocar(id, parent, before)?;
+        if let Some(original) = disk_parent {
+            if let Some(folder) = self.folders.folders.iter_mut().find(|f| f.id == id) {
+                folder.disk_parent = original;
+            }
+        }
         self.commit_folders()?;
         self.anotar_arbol(t("mover una carpeta", "move a folder"), antes);
         Ok(())

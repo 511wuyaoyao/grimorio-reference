@@ -346,7 +346,7 @@ Item {
                             // de la celda: esto solo existe en lo que no es una
                             // foto, así que la cadena se construye una vez de cada
                             // veinte celdas en vez de en todas.
-                            text: biliCover.dy ? "抖音" : biliCover.bv ? "B 站" : Textos.insignia(celda.familia,
+                            text: biliCover.social ? (biliCover.social.startsWith("yt-") ? "YouTube" : "Instagram") : biliCover.dy ? "抖音" : biliCover.bv ? "B 站" : Textos.insignia(celda.familia,
                                                   celda.idItem.length >= 0 ? modelo.extDe(celda.celdaIndice) : "",
                                                   celda.duracion)
                             color: tema.texto
@@ -648,7 +648,7 @@ Item {
                 // Keep collection moves inside Qt. Windows advertises external
                 // file drags as copies, even over our own collection rows.
                 const source = ventana.folderLookup[ventana.arrastreOrigen]?.source
-                const internal = source === "index" || source === "bilibili" || source === "douyin"
+                const internal = source === "project" || source === "index" || source === "bilibili" || source === "douyin"
                 if (fuera || (!conMayus && !internal)) {
                     // Demasiados: el arrastre de dentro sigue, para que soltar
                     // en una carpeta funcione igual, y al salir de la ventana

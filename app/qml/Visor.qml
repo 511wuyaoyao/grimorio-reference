@@ -705,7 +705,7 @@ Item {
                      visor.rep.idElemento === visor.idFoco && visor.rep.fuente === visor.urlFoco
             icono: "fotograma"
             texto: visor.posterFeedback || "设为封面"
-            pista: "将暂停帧用于来源和所有索引，可在卡片右键菜单恢复默认封面"
+            pista: "将暂停帧用于来源、索引和项目，可在卡片右键菜单恢复默认封面"
             onPulsado: {
                 visor.posterFeedback = visor.rep.setPoster() ? "已设为封面" : "设置失败，请重试"
                 posterNotice.restart()

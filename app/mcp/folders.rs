@@ -26,23 +26,26 @@ pub(super) fn plan_folder(lib: &Library, tool: &str, a: &Args) -> Result<(Value,
         }
         Ok(())
     };
-    let check_parent = |parent: &str, index: bool| -> Result<()> {
+    let check_parent = |parent: &str, index: bool, project: bool| -> Result<()> {
         if parent.is_empty() {
             return Ok(());
         }
-        if !tree.existe(parent) || network.contains_key(parent) || tree.is_index(parent) != index {
-            return Err(invalid("上级必须是同类的本地或索引文件夹"));
+        if !tree.existe(parent) || network.contains_key(parent) || tree.is_index(parent) != index || tree.is_project(parent) != project {
+            return Err(invalid("上级必须是同类文件夹"));
         }
         if linked(parent) {
             return Err(invalid("引用目录的结构由磁盘管理"));
         }
         crate::comandos::require_group_target(lib, parent)
     };
-    if matches!(tool, "create_folder" | "create_index") {
-        let index = tool == "create_index";
-        check_parent(&a.folder, index)?;
+    if matches!(tool, "create_folder" | "create_index" | "create_project") {
+        let project = tool == "create_project";
+        let index = project || tool == "create_index";
+        check_parent(&a.folder, index, project)?;
         check_name(&a.folder, "", name)?;
-        let cmd = if index && a.folder.is_empty() {
+        let cmd = if project && a.folder.is_empty() {
+            Comando::CrearProyecto { nombre: name.into() }
+        } else if index && a.folder.is_empty() {
             Comando::CrearIndice {
                 nombre: name.into(),
             }
@@ -53,7 +56,7 @@ pub(super) fn plan_folder(lib: &Library, tool: &str, a: &Args) -> Result<(Value,
             }
         };
         return Ok((
-            json!({"name":name,"parent":a.folder,"kind":if index {"index"} else {"local"},"preview":!a.apply}),
+            json!({"name":name,"parent":a.folder,"kind":if project {"project"} else if index {"index"} else {"local"},"preview":!a.apply}),
             a.apply.then_some(cmd),
         ));
     }
@@ -66,7 +69,7 @@ pub(super) fn plan_folder(lib: &Library, tool: &str, a: &Args) -> Result<(Value,
         return Err(invalid("网络镜像目录请在对应平台管理"));
     }
     let mut data = json!({"preview":!a.apply,"id":id,"name":f.name,"parent":f.parent,
-        "path":tree.ruta(&id),"kind":if f.index_only {"index"} else {"local"},"affects_disk":false});
+        "path":tree.ruta(&id),"kind":if f.project {"project"} else if f.index_only {"index"} else {"local"},"affects_disk":false});
     if matches!(tool, "move_folder" | "delete_folder") {
         if linked(&id)
             || watched
@@ -100,7 +103,7 @@ pub(super) fn plan_folder(lib: &Library, tool: &str, a: &Args) -> Result<(Value,
         "move_folder" => {
             let parent = (!a.target.is_empty()).then_some(a.target.as_str());
             if parent != f.parent.as_deref() {
-                check_parent(&a.target, f.index_only)?;
+                check_parent(&a.target, f.index_only, f.project)?;
                 check_name(&a.target, &id, &f.name)?;
             }
             if tree.seria_ciclo(&id, parent) {
@@ -111,7 +114,7 @@ pub(super) fn plan_folder(lib: &Library, tool: &str, a: &Args) -> Result<(Value,
                 if b == &id
                     || network.contains_key(b)
                     || !tree.get(b).is_some_and(|s| {
-                        s.parent.as_deref() == parent && s.index_only == f.index_only
+                        s.parent.as_deref() == parent && s.index_only == f.index_only && s.project == f.project
                     })
                 {
                     return Err(invalid("before 必须是目标层级的另一同类文件夹"));

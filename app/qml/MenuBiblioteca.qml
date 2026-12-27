@@ -12,6 +12,20 @@ Item {
     id: menu
     visible: false
 
+    objectName: "libraryMenu"
+    property string hoveredPath: ""
+    onVisibleChanged: hoveredPath = ""
+    function removeRecent(path) {
+        if (!path || path === bibliotecas.actual || !bibliotecas.recientes.includes(path)) return
+        hoveredPath = ""
+        bibliotecas.olvidar(path)
+    }
+    Shortcut {
+        sequence: "Backspace"
+        autoRepeat: false
+        enabled: menu.visible && !!menu.hoveredPath && !ventana.escribiendo
+        onActivated: menu.removeRecent(menu.hoveredPath)
+    }
     function abrir(px, py) {
         cuadro.x = Math.min(px, menu.width - cuadro.width - tema.hueco)
         cuadro.y = py
@@ -64,6 +78,12 @@ Item {
                 delegate: Rectangle {
                     id: fila
                     required property string modelData
+                    objectName: "library-" + modelData
+                    readonly property bool hovered: sobre.containsMouse || aparte.encima || quitar.encima
+                    onHoveredChanged: {
+                        if (hovered) menu.hoveredPath = esActual ? "" : modelData
+                        else if (menu.hoveredPath === modelData) menu.hoveredPath = ""
+                    }
                     readonly property bool esActual: modelData === bibliotecas.actual
                     width: columna.width
                     height: Math.round(tema.fuente * 2.6)
@@ -108,10 +128,21 @@ Item {
                         id: sobre
                         anchors.fill: parent
                         hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: fila.esActual ? Qt.ArrowCursor : Qt.PointingHandCursor
                         onClicked: function (raton) {
                             if (fila.esActual) return
                             menu.cerrar()
+                            if (raton.button === Qt.RightButton) {
+                                const path = fila.modelData
+                                const point = mapToItem(ventana.contentItem, raton.x, raton.y)
+                                ventana.abrirDesplegableEn(point.x, point.y, {
+                                    titulo: bibliotecas.nombreDe(path),
+                                    opciones: [{ texto: "从列表移除", valor: "forgetLibrary", icono: "papelera", atajo: "Backspace" }],
+                                    alElegir: () => menu.removeRecent(path)
+                                })
+                                return
+                            }
                             bibliotecas.abrir(fila.modelData, raton.modifiers & Qt.ControlModifier)
                         }
                     }
@@ -132,10 +163,10 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.right: parent.right
                         anchors.rightMargin: tema.hueco * 0.4
-                        visible: !fila.esActual && (sobre.containsMouse || encima || aparte.encima)
+                        visible: !fila.esActual
                         icono: "cerrar"
-                        pista: qsTr("quitar de la lista (no se borra nada)")
-                        onPulsado: bibliotecas.olvidar(fila.modelData)
+                        pista: "从列表移除 · Backspace（保留磁盘文件）"
+                        onPulsado: menu.removeRecent(fila.modelData)
                     }
                 }
             }

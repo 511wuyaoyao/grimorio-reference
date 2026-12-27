@@ -42,13 +42,14 @@ inline Arr tools() {
     add("search_items","按名称或 BV 号搜索，folder 限定直接成员，after 填上页 next",
         {{"folder",str},{"query",str},{"after",str},{"limit",Obj{{"type","integer"},{"minimum",1},{"maximum",200}}}}, {});
     add("create_folder","创建库内本地文件夹，folder 可指定父级，不创建磁盘目录",{{"name",str},{"folder",str}},{"name"},true);
-    add("rename_folder","修改本地或索引文件夹显示名，不改磁盘目录",{{"folder",str},{"name",str}},{"folder","name"},true);
-    add("move_folder","移动本地或索引文件夹，target 为同类父级 ID，空字符串表示根层。before 可指定排在其前的目标同级 ID",{{"folder",str},{"target",str},{"before",str}},{"folder","target"},true);
-    add("delete_folder","只删除空的本地或索引文件夹，不递归，不删除素材",{{"folder",str}},{"folder"},true);
-    add("set_folder_color","为本地或索引文件夹设置 #RRGGBB 颜色，空字符串清除",{{"folder",str},{"color",str}},{"folder","color"},true);
+    add("rename_folder","修改本地、索引或项目文件夹显示名，不改磁盘目录",{{"folder",str},{"name",str}},{"folder","name"},true);
+    add("move_folder","移动本地、索引或项目文件夹，target 为同类父级 ID，空字符串表示根层。before 可指定排在其前的目标同级 ID",{{"folder",str},{"target",str},{"before",str}},{"folder","target"},true);
+    add("delete_folder","只删除空的本地、索引或项目文件夹，不递归，不删除素材",{{"folder",str}},{"folder"},true);
+    add("set_folder_color","为本地、索引或项目文件夹设置 #RRGGBB 颜色，空字符串清除",{{"folder",str},{"color",str}},{"folder","color"},true);
+    add("create_project","创建项目引用文件夹，可用 folder 指定父项目",{{"name",str},{"folder",str}},{"name"},true);
     add("create_index","创建纯引用索引，可用 folder 指定父索引",{{"name",str},{"folder",str}},{"name"},true);
-    add("add_references","向目标索引添加引用，保留来源",{{"ids",ids},{"target",str}},{"ids","target"},true);
-    add("remove_references","从目标索引移除引用，保留来源",{{"ids",ids},{"target",str}},{"ids","target"},true);
+    add("add_references","向目标索引或项目添加引用，保留来源",{{"ids",ids},{"target",str}},{"ids","target"},true);
+    add("remove_references","从目标索引或项目移除引用，保留来源",{{"ids",ids},{"target",str}},{"ids","target"},true);
     add("move_items","从 folder 移入 target。限本地之间或同平台已绑定收藏夹之间（B 站或抖音）。后者将同步到真实账号，committed 仅表示本地成功",
         {{"ids",ids},{"folder",str},{"target",str}},{"ids","folder","target"},true);
     return result;

@@ -353,7 +353,7 @@ pub fn carpetas(aviso: &Aviso, lib: &Library) {
         .filter(|f| !hidden.contains(&f.id))
         .map(|f| CarpetaJson {
             indice: f.index_only,
-            source: if f.index_only { "index" } else { owners.get(&f.id).map_or("local", |p| p.key) },
+            source: if f.project { "project" } else if f.index_only { "index" } else { owners.get(&f.id).map_or("local", |p| p.key) },
             id: &f.id,
             nombre: &f.name,
             padre: f.parent.as_deref(),

@@ -20,6 +20,30 @@ assert.equal(run({id}).length,0)
 videos.pop()
 assert.equal(run({id})[1],url)
 assert.equal(paused,1)
+{
+    const clicked=[]
+    const option=(textContent,selected=false)=>({textContent,click:()=>clicked.push(textContent),
+        getAttribute:()=>null,classList:{contains:c=>c==="selected" && selected}})
+    let rows=[option("高清 1080P登录即享"),option("高清 720P"),option("智能",true)]
+    const owner={parentElement:{querySelector:()=>({querySelectorAll:()=>rows})}}
+    const qualityVideo={...video,closest:s=>s==="xg-video-container"?owner:null}
+    videos=[qualityVideo]
+    assert.equal(run({id,quality:0})[0],"quality")
+    assert.equal(clicked.pop(),"高清 720P")
+    rows=[option("高清 720P",true),option("1080P"),option("智能"),option("2K"),option("4K")]
+    for(const [quality,want] of [[0,"4K"],[1440,"2K"],[1080,"1080P"],[-1,"智能"]]){
+        assert.equal(run({id,quality})[0],"quality")
+        assert.equal(clicked.pop(),want)
+    }
+    assert.equal(run({id,quality:0,attempted:true,waiting:true,before:url})[0],"waiting")
+    assert.equal(run({id,quality:0,attempted:true,waiting:false,before:url})[0],"media")
+    assert.equal(run({id,quality:720})[0],"media")
+    rows=[]
+    assert.equal(run({id,quality:0,grace:true})[0],"menu")
+    assert.equal(run({id,quality:0})[0],"media")
+    videos=[video]
+    paused=1
+}
 video.readyState=0
 video.videoWidth=0
 assert.equal(run({id})[1],url)

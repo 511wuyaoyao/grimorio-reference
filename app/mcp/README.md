@@ -26,7 +26,7 @@ tool_timeout_sec = 60
 | 工具 | 参数与行为 |
 | --- | --- |
 | status | 当前库路径、B 站同步是否启用，以及 B 站和抖音的忙碌状态和提示。不能据此确认某条写回成功 |
-| list_folders | 返回 ID、名称、父级、完整显示路径 path、颜色 color、同级位置 position、直接数量及 local、index、network_group、bilibili、douyin 类型 |
+| list_folders | 返回 ID、名称、父级、完整显示路径 path、颜色 color、同级位置 position、直接数量及 local、index、project、network_group、bilibili、douyin 类型 |
 | search_items | 可传 folder 限定直接成员，query 匹配名称或来源，limit 默认 50、上限 200。下一页把 next 作为 after，直到 next 为空。过滤回收站及成人标记素材 |
 | create_folder | name 必填，可传父目录 folder。创建库内本地目录，返回 id，不创建磁盘目录 |
 | rename_folder | folder、name。只修改库内显示名 |
@@ -77,5 +77,11 @@ node ../mcp/smoke.cjs
 ```
 
 集成测试启动约 10 秒的临时库窗口并隔离最近打开记录，不连接真实账号。更新程序后需退出旧窗口并重新打开目标库。
-新版共 12 个工具。若 Codex 仍显示旧工具列表，在客户端新开会话。隔离测试覆盖目录增删改移、排序、颜色、索引保留、磁盘与网络保护及提交前状态变化。
+新版共 13 个工具。若 Codex 仍显示旧工具列表，在客户端新开会话。隔离测试覆盖目录增删改移、排序、颜色、索引保留、磁盘与网络保护及提交前状态变化。
 已有直接引用的索引可以新建或移入子索引，原引用在「本层素材」中访问，新增引用仍放入末级索引。
+
+list_folders 的 kind 也可能为 youtube 或 instagram。可查询成员并加入索引。涉及网页交互的列表更新和账号移动仅由桌面窗口执行，MCP 的 move_items 不代替用户操作网站。
+
+项目按创作任务整理。list_folders 返回 kind=project，create_project 接受 name 和可选父项目 folder。添加或移除引用用 add_references 或 remove_references。与索引分属两棵树，不能互相作为父目录。运行 node ../mcp/smoke.cjs 在 build 目录验证。
+
+普通本地文件夹已有素材也能创建或移入子文件夹。MCP 继续保护磁盘关联目录结构，桌面端允许对引用目录做库内拖拽。

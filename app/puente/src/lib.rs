@@ -1046,9 +1046,16 @@ mod tests {
         let tree=r.espera("carpetas");
         assert_eq!(tree["conteos"][src.as_str().unwrap()],1);
         assert_eq!(tree["conteos"][idx.as_str().unwrap()],1);
+        let child = run(serde_json::json!({"cmd":"crear_carpeta","nombre":"待移入"}))["id"].clone();
+        run(serde_json::json!({"cmd":"mover_carpeta","id":child,"padre":src}));
         let dst = run(serde_json::json!({"cmd":"crear_indice","nombre":"目标"}))["id"].clone();
         let other = run(serde_json::json!({"cmd":"crear_indice","nombre":"其他"}))["id"].clone();
         run(serde_json::json!({"cmd":"carpetas_de_elementos","ids":ids,"anadir":[other]}));
+        let project = run(serde_json::json!({"cmd":"crear_proyecto","nombre":"项目"}))["id"].clone();
+        let board = run(serde_json::json!({"cmd":"crear_proyecto","nombre":"项目二"}))["id"].clone();
+        let shot = run(serde_json::json!({"cmd":"crear_carpeta","nombre":"分镜","padre":project}))["id"].clone();
+        run(serde_json::json!({"cmd":"carpetas_de_elementos","ids":ids,"anadir":[shot],"quitar":[idx]}));
+        run(serde_json::json!({"cmd":"carpetas_de_elementos","ids":ids,"anadir":[board],"quitar":[shot]}));
         for already_present in [false,true] {
             if already_present {
                 run(serde_json::json!({"cmd":"carpetas_de_elementos","ids":ids,"anadir":[idx]}));
@@ -1062,14 +1069,17 @@ mod tests {
             r.olvida();
             manda(n,r#"{"cmd":"carpetas"}"#);
             let tree=r.espera("carpetas");
-            for folder in [&src,&other,&dst] {
+            for folder in [&src,&other,&dst,&board] {
                 assert_eq!(tree["conteos"][folder.as_str().unwrap()],1);
             }
         }
-        run(serde_json::json!({"cmd":"carpetas_de_elementos","ids":ids,"quitar":[dst,other]}));
+        run(serde_json::json!({"cmd":"carpetas_de_elementos","ids":ids,"quitar":[dst,other,board]}));
         unsafe { grim_parar(n) };
         let lib=grimorio_core::Library::open(&raiz).unwrap();
         assert!(lib.folders().is_index(idx.as_str().unwrap()));
+        assert_eq!(lib.folders().get(child.as_str().unwrap()).unwrap().parent.as_deref(),src.as_str());
+        assert!(lib.folders().is_project(shot.as_str().unwrap()));
+        assert!(lib.folders().is_index(shot.as_str().unwrap()));
         assert_eq!(lib.index().count().unwrap(),1);
         assert_eq!(lib.load_item(&ids[0]).unwrap().folders, vec![src.as_str().unwrap()]);
     }

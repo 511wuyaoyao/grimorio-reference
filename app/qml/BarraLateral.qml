@@ -67,16 +67,20 @@ Rectangle {
     property string creandoDentro: ""
 
     property string editGroup: ""
+    property string referenceGroup: "index"
     function nuevaCarpeta(padre, indice) {
         lateral.forceActiveFocus()
         const folder = nucleo.carpetas.find(c => c.id === padre)
-        editGroup = folder ? folder.source : indice ? "index" : "local"
-        if (editGroup === "index") ajustes.verIndice = true
+        editGroup = folder ? folder.source : indice ? referenceGroup : "local"
+        if (editGroup === "index" || editGroup === "project") {
+            referenceGroup = editGroup
+            ajustes.verIndice = true
+        }
         else source = editGroup
         if (folder && estaPlegada(folder)) alternarCarpeta(folder)
         creandoDentro = padre
         creando = true
-        Qt.callLater(() => (editGroup === "index" ? indices : sources).startEditing())
+        Qt.callLater(() => (editGroup === referenceGroup ? indices : sources).startEditing())
     }
     // 只折叠显示，不改变素材库中的文件夹层级或当前选择。
     property var carpetasPlegadas: ({})
@@ -105,12 +109,12 @@ Rectangle {
     }
     property string focusFolderId: ""
     readonly property string renameTarget: (sources.activeFocus || indices.activeFocus) &&
-        ventana.folderLookup[focusFolderId]?.source === (indices.activeFocus ? "index" : source)
+        ventana.folderLookup[focusFolderId]?.source === (indices.activeFocus ? referenceGroup : source)
         ? focusFolderId : ""
     // 索引默认全部展开，来源只展开根节点。手动操作按 ID 保存。
     function estaPlegada(carpeta) {
         const elegida = carpetasPlegadas[carpeta.id]
-        return elegida === undefined ? carpeta.source !== "index" && carpeta.nivel > 0 : elegida
+        return elegida === undefined ? !carpeta.indice && carpeta.nivel > 0 : elegida
     }
     function expandBranch(id) {
         const branch = ventana.folderLookup[id]
@@ -575,27 +579,32 @@ Rectangle {
         }
     }
 
-    Row {
+    Grid {
+        columns: 3
         id: tabs
         anchors.top: sourceTitle.bottom
         x: lateral.sangria
         width: lateral.width - 2*x
-        height: lateral.altoFila
+        height: lateral.altoFila*2 + 2
         spacing: 2
         Repeater {
-            model: [{key:"local", title:"本地"}, {key:"bilibili", title:"B 站"}, {key:"douyin", title:"抖音"}]
+            model: [{key:"local", title:"本地"}, {key:"bilibili", title:"B 站"}, {key:"douyin", title:"抖音"}, {key:"youtube", title:"YouTube"}, {key:"instagram", title:"Instagram"}]
             delegate: Rectangle {
                 id: tab
                 required property var modelData
                 readonly property bool selected: lateral.source === modelData.key
                 objectName: "source-" + modelData.key
                 width: (tabs.width - tabs.spacing*2)/3
-                height: tabs.height
+                height: lateral.altoFila
                 radius: tema.radio
                 color: Qt.alpha(tema.seleccion, selected ? 0.16 : hit.containsMouse ? 0.07 : 0)
                 Text {
                     anchors.centerIn: parent
                     text: tab.modelData.title
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    fontSizeMode: Text.HorizontalFit
+                    minimumPixelSize: 9
                     font.pixelSize: tema.fuente * 0.92
                     font.weight: tab.selected ? Font.DemiBold : Font.Normal
                     color: tab.selected ? tema.seleccion : tema.textoTenue
@@ -626,7 +635,7 @@ Rectangle {
         objectName: "referenceTree"
         parent: lateral.indexHost
         anchors.fill: parent
-        group: "index"
+        group: lateral.referenceGroup
     }
 
     component FolderTree: Item {
@@ -655,9 +664,10 @@ Rectangle {
             width: tree.width - 2*x - 1
             height: visible ? lateral.altoFila : 0
             padre: lateral.creandoDentro
-            pista: tree.group === "index" ? "索引文件夹名称…" : padre.length ? "子文件夹名称…" : "文件夹名称…"
+            pista: tree.group === "project" ? "项目文件夹名称…" : tree.group === "index" ? "索引文件夹名称…" : padre.length ? "子文件夹名称…" : "文件夹名称…"
             onNombrado: nombre => {
-                if (tree.group === "index" && !padre.length) nucleo.crearIndice(nombre)
+                if (tree.group === "project" && !padre.length) nucleo.crearProyecto(nombre)
+                else if (tree.group === "index" && !padre.length) nucleo.crearIndice(nombre)
                 else nucleo.crearCarpeta(nombre, padre)
             }
             onAcabada: if (tree.editing) lateral.creando = false
@@ -718,6 +728,7 @@ Rectangle {
                         }
                         if (!elegida && idCarpeta.length) ventana.irACarpeta(idCarpeta, direct)
                     }
+                    onFolderDroppedInside: targetId => Qt.callLater(lateral.expandBranch, targetId)
                     onNuevaDentro: lateral.nuevaCarpeta(ranura.modelData.id)
                 }
             }
@@ -742,8 +753,9 @@ Rectangle {
                 // aprendido y el rótulo sobra.
                 visible: !tree.rows.length && !tree.editing
                          && parent.height > tema.fuente * 3
-                text: tree.group === "index" ? "点 + 新建索引，来源拖入添加引用，索引间拖动移走引用"
-                    : tree.group === "local" ? "点 + 新建本地文件夹" : "暂无可见收藏夹，请在关联文件夹中设置"
+                text: tree.group === "project" ? "点 + 新建项目，拖入素材收集参考"
+                    : tree.group === "index" ? "点 + 新建索引，来源拖入添加引用，索引间拖动移走引用"
+                    : tree.group === "local" ? "点 + 新建本地文件夹" : tree.group === "youtube" || tree.group === "instagram" ? "请在「设置 → " + (tree.group === "youtube" ? "YouTube" : "Instagram") + "」登录并读取列表" : "暂无可见收藏夹，请在关联文件夹中设置"
                 color: tema.textoTenue
                 font.pixelSize: tema.fuente * 0.9
             }
@@ -759,7 +771,7 @@ Rectangle {
                     // El botón derecho sobre el hueco sigue creando, que es lo que
                     // ya se sabía hacer, pero ahora en su sitio y sin menú.
                     if (evento.button === Qt.RightButton) {
-                        if (tree.group === "index" || tree.group === "local") lateral.nuevaCarpeta("", tree.group === "index")
+                        if (tree === indices || tree.group === "local") lateral.nuevaCarpeta("", tree === indices)
                         return
                     }
                     // Blank space only takes keyboard focus.

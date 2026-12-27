@@ -1,4 +1,5 @@
 #include "DouyinPlayer.h"
+#include <QSettings>
 #include "AlbumImage.h"
 #include "DouyinFrames.h"
 #include "../DouyinCovers.h"
@@ -91,10 +92,23 @@ void DouyinPlayer::fail(const QString &message) {
     clear();
     if(old) emit failed(old,message);
 }
+int DouyinPlayer::quality() const {
+    return QSettings().value("douyin/quality",0).toInt();
+}
+void DouyinPlayer::setQuality(int value) {
+    if(value==quality() || !QList<int>{-1,0,2160,1440,1080,720,540,480,360}.contains(value)) return;
+    QSettings().setValue("douyin/quality",value);
+    emit qualityChanged();
+}
+
 void DouyinPlayer::start(QObject *target,const QUrl &url) {
     auto *media=qobject_cast<QMediaPlayer*>(target);
     if(!media || !accepts(url)) return;
-    bool reuse=ordinary && page && url.path().startsWith("/video/") &&
+    const int preference=quality();
+    const bool changed=activeQuality!=preference;
+    if(changed) recent.clear();
+    activeQuality=preference;
+    bool reuse=!changed && ordinary && page && url.path().startsWith("/video/") &&
         (retained || (player && player->sourceDevice() && !player->error()));
     if(reuse && retained) {
         // An idle page has relinquished its video elements. If the same
@@ -236,6 +250,15 @@ void DouyinPlayer::loadPage() {
                 poll->start(poll->property("wake").toBool()?0:burst>0?100:800);
                 return;
             }
+            if(result.first()=="menu"){
+                poll->setProperty("menu",poll->property("menu").toInt()+1);
+                poll->start(100);return;
+            }
+            if(result.first()=="quality" || result.first()=="waiting"){
+                if(result.first()=="quality") poll->setProperty("before",result.at(1).toString());
+                poll->setProperty("attempts",poll->property("attempts").toInt()+1);
+                poll->start(120);return;
+            }
             if(result.first()=="cached" && !cached.isEmpty())
                 result=QJsonArray{"media",cached.toString(QUrl::FullyEncoded),"","",false,1};
             if(result.first()=="settle") {poll->setProperty("settled",true);poll->start(550);return;}
@@ -331,7 +354,10 @@ void DouyinPlayer::loadPage() {
                 self->player->setSourceDevice(device,QUrl("douyin.mp4"));
                 emit self->ready(self->player);
             });
-        },{{"id",id},{"index",index},{"switched",switched},{"cached",!cached.isEmpty()},{"settled",poll->property("settled").toBool()}});
+        },{{"id",id},{"index",index},{"switched",switched},{"quality",activeQuality},
+            {"grace",poll->property("menu").toInt()<6},{"attempted",poll->property("attempts").toInt()>0},
+            {"waiting",poll->property("attempts").toInt()<12},{"before",poll->property("before").toString()},
+            {"cached",!cached.isEmpty()},{"settled",poll->property("settled").toBool()}});
     });
     poll->start(index==0 && !reused?850:1);
     QTimer::singleShot(15000,this,[this,token,probe=QPointer<QTimer>(poll)]{
@@ -427,6 +453,7 @@ void DouyinPlayer::frameControl(QObject *target,const QVariantMap &options) {
 void DouyinPlayer::received(const QJsonObject &obj) {
     if(frames && frames->buffer && player && obj["dyFrames"].toString()==videoId) {
         if(obj["error"].toBool()) {fail(QStringLiteral("无法显示网页解码画面，请打开原网页"));return;}
+        if(frames->acceptAudio(obj)) return;
         if(obj.contains("format")) {
             auto frame=frames->copy(obj);
             if(!frame.isValid() || !player->videoSink()) {fail(QStringLiteral("网页画面格式不支持，请打开原网页"));return;}
